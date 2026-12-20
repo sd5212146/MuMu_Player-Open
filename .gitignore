@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# 本地临时产物(打包暂存 / 截图 / 从设备拉回的日志)
+Dev/_tmp/
+
+# 内部开发笔记(含设备地址、账号口令等私人信息,不随仓库公开)
+Dev/notes/
+Dev/NOTES.md
+
+# 系统/编辑器杂项
+Thumbs.db
+.DS_Store
+*.swp

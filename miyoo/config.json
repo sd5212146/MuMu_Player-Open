@@ -1,0 +1,8 @@
+{
+"label":"MuMu Player",
+"label.ch.lang":"MuMu\u97f3\u4e50\u64ad\u653e\u5668",
+"icon":"icon.png",
+"iconsel":"icon.png",
+"launch":"launch.sh",
+"description":"MuMu Music Player"
+}
