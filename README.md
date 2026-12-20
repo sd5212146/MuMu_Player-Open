@@ -2,7 +2,7 @@
 
 # MuMuPlayer
 
-面向复古掌机的开源音乐播放器 —— 目前支持 **ANBERNIC RG34XX-SP（H700）**、**MIYOO Flip 355**，以及 Android 版（**Anbernic RG Rotate**）。
+面向复古掌机的开源音乐播放器 —— 目前支持 **ANBERNIC RG34XX-SP（H700）**、**MIYOO Flip 355**，以及 Android 版（Android 9+，适配 **Anbernic RG Rotate** 旋转方屏并兼容其他安卓设备）。
 
 H700 / MIYOO 版核心是设备上已有的 `mpv`（JSON IPC 控制播放），界面用 SDL2 + Pillow 自绘，
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
@@ -35,7 +35,7 @@ Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer）�
 | --- | --- | --- |
 | ANBERNIC RG34XX-SP（H700） | `MuMuPlayer-H700 v<版本>.zip` | 解压到 **TF 卡根目录**，得到 `Roms/APPS/mu_music/`、`Roms/APPS/MuMuPlayer.sh`、`Roms/APPS/Imgs/MuMuPlayer.png`，回到启动器菜单进入 “MuMuPlayer” |
 | MIYOO Flip 355 | `MuMuPlayer-MIYOO v<版本>M.zip` | 解压到 **SD 卡根目录**，得到 `App/MuMuPlayer/`（含 `launch.sh` / `config.json` / `icon.png`），启动器（RApp/dmenu）里出现 “MuMuPlayer” |
-| Anbernic RG Rotate（Android） | `MuMuPlayer-Android v1.2.66.apk` | 直接安装 APK 到 RG Rotate（Android 9+）；源码与构建说明见 [`android/README.md`](android/README.md) |
+| Android（Android 9+，适配 RG Rotate） | `MuMuPlayer-Android v1.2.66.apk` | 直接安装 APK 到安卓设备（RG Rotate 旋转方屏适配，其他安卓设备同样可用）；源码与构建说明见 [`android/README.md`](android/README.md) |
 
 - 每个包里都带 `Readme.txt`（安装 / 按键 / 功能）与 `Updata.txt`（更新日志）。
 - 也可以在 [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) 页直接下载（每个版本两个 release：`vX.Y.Z` 给 H700，`vX.Y.ZM` 给 MIYOO）。
@@ -65,7 +65,7 @@ Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer）�
 ```
 h700/                H700（ANBERNIC RG34XX-SP，720×480）源码
 miyoo/               MIYOO Flip 355（640×480）源码
-android/             Android 版（Anbernic RG Rotate）源码，Kotlin + Jetpack Compose
+android/             Android 版（Android 9+，适配 RG Rotate、兼容其他安卓设备）源码，Kotlin + Jetpack Compose
 Dev/
 ├── tools/           构建/部署/自检脚本、Readme 与更新日志的源文件
 ├── deps/            随包依赖（sdl2.zip / pillow.tar.gz）
@@ -143,7 +143,7 @@ meta/cover.py        封面获取
 
 <p align="center"><a href="#chinese">中文</a> | <b>English</b></p>
 
-An open-source music player for retro handhelds — currently supporting **ANBERNIC RG34XX-SP (H700)**, **MIYOO Flip 355**, and an Android edition (**Anbernic RG Rotate**).
+An open-source music player for retro handhelds — currently supporting **ANBERNIC RG34XX-SP (H700)**, **MIYOO Flip 355**, and an Android edition (Android 9+, tuned for the **Anbernic RG Rotate** rotating square screen and running on other Android devices).
 
 On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
 The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
@@ -171,7 +171,7 @@ Release packages live in [`Dev/release/`](Dev/release/) of this repository:
 | --- | --- | --- |
 | ANBERNIC RG34XX-SP (H700) | `MuMuPlayer-H700 v<version>.zip` | Unzip to the **root of the TF card** → `Roms/APPS/mu_music/`, `Roms/APPS/MuMuPlayer.sh`, `Roms/APPS/Imgs/MuMuPlayer.png`; then pick “MuMuPlayer” in the launcher menu |
 | MIYOO Flip 355 | `MuMuPlayer-MIYOO v<version>M.zip` | Unzip to the **root of the SD card** → `App/MuMuPlayer/` (`launch.sh` / `config.json` / `icon.png`); “MuMuPlayer” appears in the launcher (RApp/dmenu) |
-| Anbernic RG Rotate (Android) | `MuMuPlayer-Android v1.2.66.apk` | Install the APK on RG Rotate directly (Android 9+); source and build notes in [`android/README.md`](android/README.md) |
+| Android (Android 9+, tuned for RG Rotate) | `MuMuPlayer-Android v1.2.66.apk` | Install the APK on Android devices (tuned for the RG Rotate rotating square screen, also works on other Android devices); source and build notes in [`android/README.md`](android/README.md) |
 
 - Every package bundles `Readme.txt` (install / controls / features) and `Updata.txt` (changelog).
 - You can also download directly from the [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) page (two releases per version: `vX.Y.Z` for H700, `vX.Y.ZM` for MIYOO).
@@ -201,7 +201,7 @@ The settings home page is fixed to six entries: **Display / Audio / Function / L
 ```
 h700/                H700 (ANBERNIC RG34XX-SP, 720×480) source
 miyoo/               MIYOO Flip 355 (640×480) source
-android/             Android edition (Anbernic RG Rotate), Kotlin + Jetpack Compose
+android/             Android edition (Android 9+, tuned for RG Rotate, works on other Android devices), Kotlin + Jetpack Compose
 Dev/
 ├── tools/           build / deploy / self-check scripts, Readme & changelog sources
 ├── deps/            bundled dependencies (sdl2.zip / pillow.tar.gz)

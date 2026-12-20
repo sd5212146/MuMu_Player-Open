@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-# Android (Anbernic RG Rotate) release packager.
+# Android release packager (works on RG Rotate and other Android devices).
 # Builds the release APK with the project's Gradle wrapper and copies it to
 # Dev\release\MuMuPlayer-Android v<version>.apk (same folder as the H700 / MIYOO zips).
 # Paths derive from this script's own folder (Dev\tools): devRoot = Dev\, projRoot = repo root\.

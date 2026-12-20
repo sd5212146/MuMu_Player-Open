@@ -1,4 +1,4 @@
-# MuMu Player - RG Rotate 专属音乐播放器 / Music Player for RG Rotate
+# MuMu Player - Android 音乐播放器 / Android Music Player
 
 ![Version](https://img.shields.io/badge/version-1.2.66-blue)
 ![Platform](https://img.shields.io/badge/platform-Android%209%2B-brightgreen)
@@ -15,8 +15,7 @@
 
 ## 📖 项目简介
 
-**MuMu Player** 是一款专为 **Anbernic RG Rotate** 打造的 Android 音乐播放器。充分利用 RG Rotate 独特的 3.5 英寸 720×720 方形屏幕和可旋转转轴设计，提供横竖屏自适应切换的沉浸式听歌体验。
-PS. 除了 RG Rotate，当前也支持其他安卓设备。
+**MuMu Player** 是一款 Android 本地音乐播放器（Android 9+），针对 **Anbernic RG Rotate** 独特的 3.5 英寸 720×720 旋转方形屏幕做了专门适配，提供横竖屏自适应切换的沉浸式听歌体验；同时也兼容其他安卓设备（手机、平板、安卓掌机均可运行）。
 
 ## 📸 展示
 
@@ -114,7 +113,7 @@ PS. 除了 RG Rotate，当前也支持其他安卓设备。
 
 ### 首次使用 / First Use
 
-1. **安装应用** → 将 APK 安装到 RG Rotate 上
+1. **安装应用** → 将 APK 安装到安卓设备上（RG Rotate 或其他 Android 9+ 设备）
 2. **授予权限** → 首次启动时允许"文件管理"权限，用于扫描音乐文件
 3. **启动画面** → 应用启动时显示音符动画加载页
 4. **扫描歌曲** → 应用会自动扫描设备上的音频文件，也可在设置中手动指定扫描路径
@@ -343,9 +342,7 @@ app/src/main/java/com/example/mumuplayer/
 
 ## 📖 About
 
-**MuMu Player** is an Android music player designed specifically for **Anbernic RG Rotate**, a unique swivel-screen retro gaming handheld with a 3.5-inch 720×720 square display. The player fully utilizes the rotating hinge design, supporting automatic landscape/portrait layout switching.
-
-P.S. Besides RG Rotate, other Android devices are also supported. Screenshots: see the 展示 section above.
+**MuMu Player** is a local music player for Android (Android 9+), with dedicated tuning for the **Anbernic RG Rotate**, a unique swivel-screen retro gaming handheld with a 3.5-inch 720×720 square display. It fully utilizes the rotating hinge design, switching automatically between landscape and portrait layouts, and also runs on other Android devices (phones, tablets and Android handhelds). Screenshots: see the 展示 section above.
 
 ---
 
@@ -425,7 +422,7 @@ Released in May 2026, the **Anbernic RG Rotate** is a swivel-screen Android hand
 ## 🎮 Usage Guide
 
 ### First Time
-1. Install the APK on RG Rotate
+1. Install the APK on your Android device (RG Rotate or any Android 9+ device)
 2. Grant file permission when prompted
 3. **Splash screen**: animated music note loading page
 4. Music scanning starts automatically
