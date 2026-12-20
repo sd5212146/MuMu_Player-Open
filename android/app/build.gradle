@@ -32,11 +32,11 @@ android {
             }
         }
     }
-    namespace 'com.example.yyplayer'
+    namespace 'com.example.mumuplayer'
     compileSdk 36
 
     defaultConfig {
-        applicationId "com.example.yyplayer"
+        applicationId "com.example.mumuplayer"
         minSdk 28
         targetSdk 35
         versionCode 4

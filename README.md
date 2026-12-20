@@ -2,12 +2,13 @@
 
 # MuMuPlayer
 
-面向复古掌机的开源音乐播放器 —— 目前支持 **ANBERNIC RG34XX-SP（H700）** 与 **MIYOO Flip 355**。
+面向复古掌机的开源音乐播放器 —— 目前支持 **ANBERNIC RG34XX-SP（H700）**、**MIYOO Flip 355**，以及 Android 版（**Anbernic RG Rotate**）。
 
-核心是设备上已有的 `mpv`（JSON IPC 控制播放），界面用 SDL2 + Pillow 自绘，
+H700 / MIYOO 版核心是设备上已有的 `mpv`（JSON IPC 控制播放），界面用 SDL2 + Pillow 自绘，
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
+Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer），源码在 [`android/`](android/README.md)。
 
-> 当前版本：H700 `v0.3.15` / MIYOO `v0.3.15M`，更新日志见 [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt)。
+> 当前版本：H700 `v0.3.15` / MIYOO `v0.3.15M`，更新日志见 [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt)；Android 版 `v1.2.65`，说明见 [`android/README.md`](android/README.md)。
 
 <p align="center"><b>中文</b> | <a href="#english">English</a></p>
 
@@ -34,6 +35,7 @@
 | --- | --- | --- |
 | ANBERNIC RG34XX-SP（H700） | `MuMuPlayer-H700 v<版本>.zip` | 解压到 **TF 卡根目录**，得到 `Roms/APPS/mu_music/`、`Roms/APPS/MuMuPlayer.sh`、`Roms/APPS/Imgs/MuMuPlayer.png`，回到启动器菜单进入 “MuMuPlayer” |
 | MIYOO Flip 355 | `MuMuPlayer-MIYOO v<版本>M.zip` | 解压到 **SD 卡根目录**，得到 `App/MuMuPlayer/`（含 `launch.sh` / `config.json` / `icon.png`），启动器（RApp/dmenu）里出现 “MuMuPlayer” |
+| Anbernic RG Rotate（Android） | 源码在 [`android/`](android/README.md)，APK 需自行构建 | 用 Android Studio 打开 `android/`，或命令行 `cd android && gradlew assembleDebug`（Windows 用 `gradlew.bat`），安装 `app/build/outputs/apk/debug/app-debug.apk`；详见 [`android/README.md`](android/README.md) |
 
 - 每个包里都带 `Readme.txt`（安装 / 按键 / 功能）与 `Updata.txt`（更新日志）。
 - 也可以在 [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) 页直接下载（每个版本两个 release：`vX.Y.Z` 给 H700，`vX.Y.ZM` 给 MIYOO）。
@@ -63,12 +65,15 @@
 ```
 h700/                H700（ANBERNIC RG34XX-SP，720×480）源码
 miyoo/               MIYOO Flip 355（640×480）源码
+android/             Android 版（Anbernic RG Rotate）源码，Kotlin + Jetpack Compose
 Dev/
 ├── tools/           构建/部署/自检脚本、Readme 与更新日志的源文件
 ├── deps/            随包依赖（sdl2.zip / pillow.tar.gz）
 ├── release/         发布包 zip
 └── _tmp/            临时产物（打包暂存、截图、拉回的日志；不入库）
 ```
+
+Android 版是独立的 Gradle 工程，项目结构 / 功能 / 按键见 [`android/README.md`](android/README.md)。
 
 单个平台的源码结构（两平台同构，设备差异在 `config.py` / `input.py` / `player.py` 里）：
 
@@ -109,10 +114,11 @@ meta/cover.py        封面获取
 - 脚本里的设备地址 / 序列号 / 口令是作者开发机的默认值，**请按自己的设备修改**（`rc.ps1`、`put.ps1`、`get.ps1`、`push_key.ps1` 的 `-Ip` / 口令，`deploy_miyoo.ps1`、`adbsh.ps1` 的序列号）。
 - H700 脚本依赖 [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell 模块；MIYOO 脚本需要 adb（建议 platform-tools 1.0.41+）。
 - 自检脚本会临时改设备上的设置/队列数据并在结束时还原，不改坏用户配置。
+- Android 版（`android/`）：用 Android Studio 打开该目录，或命令行 `cd android && ./gradlew assembleDebug`（Windows 用 `gradlew.bat`）；release 签名需自备 `keystore.properties` 与 `.jks`（不入库，字段见 `android/app/build.gradle`）。
 
 ## 许可证
 
-本项目以 **GNU General Public License v3.0（GPL-3.0）** 发布，完整条款见 [`LICENSE`](LICENSE)（版权归 MuMuPlayer 作者所有）。
+本项目（含 `h700/`、`miyoo/`、`android/`）以 **GNU General Public License v3.0（GPL-3.0）** 发布，完整条款见 [`LICENSE`](LICENSE)（版权归 MuMuPlayer 作者所有）。
 
 - ✅ **可以**：自由使用、修改、分发，包括用于个人或商业用途。
 - ⚠️ **对外分发本程序或其修改版 / 衍生作品时，必须同样以 GPL-3.0 开源**（附带源码或有效的源码获取途径），保留原作者版权与许可证声明，并说明你改了什么。
@@ -137,11 +143,12 @@ meta/cover.py        封面获取
 
 <p align="center"><a href="#chinese">中文</a> | <b>English</b></p>
 
-An open-source music player for retro handhelds — currently supporting **ANBERNIC RG34XX-SP (H700)** and **MIYOO Flip 355**.
+An open-source music player for retro handhelds — currently supporting **ANBERNIC RG34XX-SP (H700)**, **MIYOO Flip 355**, and an Android edition (**Anbernic RG Rotate**).
 
-Playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
+On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
+The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
 
-> Current versions: H700 `v0.3.15` / MIYOO `v0.3.15M`. For the changelog see [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt).
+> Current versions: H700 `v0.3.15` / MIYOO `v0.3.15M`; for the changelog see [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt). Android edition: `v1.2.65`, see [`android/README.md`](android/README.md).
 
 ## Features
 
@@ -164,6 +171,7 @@ Release packages live in [`Dev/release/`](Dev/release/) of this repository:
 | --- | --- | --- |
 | ANBERNIC RG34XX-SP (H700) | `MuMuPlayer-H700 v<version>.zip` | Unzip to the **root of the TF card** → `Roms/APPS/mu_music/`, `Roms/APPS/MuMuPlayer.sh`, `Roms/APPS/Imgs/MuMuPlayer.png`; then pick “MuMuPlayer” in the launcher menu |
 | MIYOO Flip 355 | `MuMuPlayer-MIYOO v<version>M.zip` | Unzip to the **root of the SD card** → `App/MuMuPlayer/` (`launch.sh` / `config.json` / `icon.png`); “MuMuPlayer” appears in the launcher (RApp/dmenu) |
+| Anbernic RG Rotate (Android) | Source in [`android/`](android/README.md); build the APK yourself | Open `android/` in Android Studio, or run `cd android && gradlew assembleDebug` (`gradlew.bat` on Windows), then install `app/build/outputs/apk/debug/app-debug.apk`; see [`android/README.md`](android/README.md) for details |
 
 - Every package bundles `Readme.txt` (install / controls / features) and `Updata.txt` (changelog).
 - You can also download directly from the [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) page (two releases per version: `vX.Y.Z` for H700, `vX.Y.ZM` for MIYOO).
@@ -193,12 +201,15 @@ The settings home page is fixed to six entries: **Display / Audio / Function / L
 ```
 h700/                H700 (ANBERNIC RG34XX-SP, 720×480) source
 miyoo/               MIYOO Flip 355 (640×480) source
+android/             Android edition (Anbernic RG Rotate), Kotlin + Jetpack Compose
 Dev/
 ├── tools/           build / deploy / self-check scripts, Readme & changelog sources
 ├── deps/            bundled dependencies (sdl2.zip / pillow.tar.gz)
 ├── release/         release zip packages
 └── _tmp/            scratch output (staging, screenshots, pulled logs; not tracked)
 ```
+
+The Android edition is a standalone Gradle project — see [`android/README.md`](android/README.md) for its structure.
 
 Source layout of one platform (both platforms share the same structure; device differences live in `config.py` / `input.py` / `player.py`):
 
@@ -239,10 +250,11 @@ Scripts live in `Dev/tools/` (Windows PowerShell; device-side parts are bash scr
 - Device address / serial / password in the scripts are defaults for the author's dev machine — **change them to your own device** (`-Ip` / password in `rc.ps1`, `put.ps1`, `get.ps1`, `push_key.ps1`; serial in `deploy_miyoo.ps1`, `adbsh.ps1`).
 - H700 scripts require the [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell module; MIYOO scripts require adb (platform-tools 1.0.41+ recommended).
 - Self-check scripts temporarily modify settings/queue data on the device and restore it afterwards, so user configuration is not left broken.
+- Android edition (`android/`): open the folder in Android Studio, or run `cd android && ./gradlew assembleDebug` (`gradlew.bat` on Windows); release signing needs your own `keystore.properties` and `.jks` (not tracked; field names in `android/app/build.gradle`).
 
 ## License
 
-Released under the **GNU General Public License v3.0 (GPL-3.0)** — full text in [`LICENSE`](LICENSE) (copyright belongs to the MuMuPlayer author).
+This project (`h700/`, `miyoo/` and `android/`) is released under the **GNU General Public License v3.0 (GPL-3.0)** — full text in [`LICENSE`](LICENSE) (copyright belongs to the MuMuPlayer author).
 
 - ✅ **Allowed**: free use, modification and distribution, including personal or commercial use.
 - ⚠️ **Any redistribution of this program or a modified / derived version must stay open-source under GPL-3.0** (ship the source or a valid way to obtain it), keep the original copyright and license notices, and state what you changed.

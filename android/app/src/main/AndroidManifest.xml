@@ -19,7 +19,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
-        android:name=".YYPlayerApplication"
+        android:name=".MuMuPlayerApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -28,7 +28,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.YYplayer"
+        android:theme="@style/Theme.MuMuPlayer"
         android:enableOnBackInvokedCallback="true"
         tools:targetApi="31">
 
@@ -48,7 +48,7 @@
             android:excludeFromRecents="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:theme="@style/Theme.YYplayer" />
+            android:theme="@style/Theme.MuMuPlayer" />
 
         <activity
             android:name=".MainActivity"
@@ -56,7 +56,7 @@
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode|density|navigation"
-            android:theme="@style/Theme.YYplayer">
+            android:theme="@style/Theme.MuMuPlayer">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

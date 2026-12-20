@@ -255,10 +255,10 @@
 
 ```bash
 # 克隆项目 / Clone
-git clone <repo-url>
+git clone https://github.com/sd5212146/MuMu_Player-Open.git
 
 # 使用 Gradle 构建 / Build with Gradle
-cd YYplayer
+cd MuMu_Player-Open/android
 ./gradlew assembleDebug
 
 # 构建产物位于 / Build output at
@@ -281,7 +281,7 @@ cd YYplayer
 ### 项目结构 / Project Structure
 
 ```
-app/src/main/java/com/example/yyplayer/
+app/src/main/java/com/example/mumuplayer/
 ├── data/
 │   ├── localization/      # 多语言字符串管理（中/英/日）
 │   ├── lyrics/           # 歌词 & 封面获取/缓存/写入
@@ -306,15 +306,19 @@ app/src/main/java/com/example/yyplayer/
 │   ├── theme/            # 主题系统
 │   └── viewmodel/        # ViewModel 层
 ├── MainActivity.kt       # 主 Activity
-└── YYPlayerApplication.kt
+└── MuMuPlayerApplication.kt
 ```
 
 ---
 
 ## 📄 许可 / License
 
-本项目仅供个人学习与交流使用。
-This project is for personal learning and communication purposes only.
+本项目以 **GNU General Public License v3.0（GPL-3.0）** 发布，完整条款见仓库根目录 [`LICENSE`](../LICENSE)（版权归 MuMuPlayer 作者所有）。
+
+- ✅ **可以**：自由使用、修改、分发，包括用于个人或商业用途。
+- ⚠️ **对外分发本程序或其修改版 / 衍生作品时，必须同样以 GPL-3.0 开源**（附带源码或有效的源码获取途径），保留原作者版权与许可证声明，并说明你改了什么。
+- ❌ **不允许**：把本程序或其衍生作品闭源分发（如需闭源授权，请先联系作者另行协商）。
+- 本程序按“现状”提供，不附带任何担保。
 
 ---
 
@@ -436,8 +440,8 @@ Released in May 2026, the **Anbernic RG Rotate** is a swivel-screen Android hand
 ## 🔨 Development
 
 ```bash
-git clone <repo-url>
-cd YYplayer
+git clone https://github.com/sd5212146/MuMu_Player-Open.git
+cd MuMu_Player-Open/android
 ./gradlew assembleDebug
 ```
 
@@ -455,4 +459,9 @@ cd YYplayer
 
 ## 📄 License
 
-This project is for personal learning and communication purposes only.
+Released under the **GNU General Public License v3.0 (GPL-3.0)** — full text in the repository root [`LICENSE`](../LICENSE) (copyright belongs to the MuMuPlayer author).
+
+- ✅ **Allowed**: free use, modification and distribution, including personal or commercial use.
+- ⚠️ **Any redistribution of this program or a modified / derived version must stay open-source under GPL-3.0** (ship the source or a valid way to obtain it), keep the original copyright and license notices, and state what you changed.
+- ❌ **Not allowed**: distributing this program or derived works in closed-source form (for a closed-source license, contact the author first).
+- Provided “as is”, without any warranty.
