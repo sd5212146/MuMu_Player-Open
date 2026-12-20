@@ -1,6 +1,6 @@
 # MuMu Player - RG Rotate 专属音乐播放器 / Music Player for RG Rotate
 
-![Version](https://img.shields.io/badge/version-0.9.992--beta-blue)
+![Version](https://img.shields.io/badge/version-1.2.66-blue)
 ![Platform](https://img.shields.io/badge/platform-Android%209%2B-brightgreen)
 
 <p align="center">

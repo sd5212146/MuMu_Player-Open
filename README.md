@@ -8,7 +8,7 @@ H700 / MIYOO 版核心是设备上已有的 `mpv`（JSON IPC 控制播放），�
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
 Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer），源码在 [`android/`](android/README.md)。
 
-> 当前版本：H700 `v0.3.15` / MIYOO `v0.3.15M`，更新日志见 [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt)；Android 版 `v1.2.65`，说明见 [`android/README.md`](android/README.md)。
+> 当前版本：H700 `v0.3.15` / MIYOO `v0.3.15M`，更新日志见 [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt)；Android 版 `v1.2.66`，说明见 [`android/README.md`](android/README.md)。
 
 <p align="center"><b>中文</b> | <a href="#english">English</a></p>
 
@@ -148,7 +148,7 @@ An open-source music player for retro handhelds — currently supporting **ANBER
 On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
 The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
 
-> Current versions: H700 `v0.3.15` / MIYOO `v0.3.15M`; for the changelog see [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt). Android edition: `v1.2.65`, see [`android/README.md`](android/README.md).
+> Current versions: H700 `v0.3.15` / MIYOO `v0.3.15M`; for the changelog see [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt). Android edition: `v1.2.66`, see [`android/README.md`](android/README.md).
 
 ## Features
 
