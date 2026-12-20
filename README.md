@@ -32,6 +32,7 @@
 | MIYOO Flip 355 | `MuMuPlayer-MIYOO v<版本>M.zip` | 解压到 **SD 卡根目录**，得到 `App/MuMuPlayer/`（含 `launch.sh` / `config.json` / `icon.png`），启动器（RApp/dmenu）里出现 “MuMuPlayer” |
 
 - 每个包里都带 `Readme.txt`（安装 / 按键 / 功能）与 `Updata.txt`（更新日志）。
+- 也可以在 [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) 页直接下载（每个版本两个 release：`vX.Y.Z` 给 H700，`vX.Y.ZM` 给 MIYOO）。
 - 音乐放到默认扫描目录（H700：`/mnt/mmc` 下 `music` / `Music`；MIYOO：`/mnt/sdcard/music`），进音乐库会自动扫描。
 - MIYOO 版依赖设备上的 pyui Python 3.10（PIL + PySDL2）与 `/mnt/sdcard/Emu/MPV/mpv`。
 
@@ -100,6 +101,7 @@ meta/cover.py        封面获取
 | 远程命令 | `rc.ps1` / `put.ps1` / `get.ps1` / `runsh.ps1` | `adbsh.ps1` |
 
 - 出包只依赖本仓库：`Dev/tools/readme-*.txt` 是包内 Readme 的源文件，`Dev/deps/` 的依赖包会一起打进 zip。
+- 发 GitHub Release：`Dev\tools\gh_release.ps1`（把 `Dev\release\` 两个 zip 发到 Releases 页，说明自动取 `Updata.txt` 当前版本小节；已存在则不重建，只同步说明并补缺的附件；支持 `-DryRun`）。
 - 脚本里的设备地址 / 序列号 / 口令是作者开发机的默认值，**请按自己的设备修改**（`rc.ps1`、`put.ps1`、`get.ps1`、`push_key.ps1` 的 `-Ip` / 口令，`deploy_miyoo.ps1`、`adbsh.ps1` 的序列号）。
 - H700 脚本依赖 [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell 模块；MIYOO 脚本需要 adb（建议 platform-tools 1.0.41+）。
 - 自检脚本会临时改设备上的设置/队列数据并在结束时还原，不改坏用户配置。

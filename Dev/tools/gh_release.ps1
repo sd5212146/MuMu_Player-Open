@@ -1,0 +1,125 @@
+﻿# 把 Dev\release\ 里的两个发布包发到 GitHub Releases(每个产品一个 release + zip 附件)。
+# 用法: powershell -ExecutionPolicy Bypass -File Dev\tools\gh_release.ps1 [-DryRun] [-Proxy socks5h://127.0.0.1:10808]
+# 说明:
+#  - 凭据用 git 的 Windows 凭据管理器里已存的那份(与 git push 同一份),脚本里不写 token;
+#  - 本机访问 github 走 v2rayN 的 socks5,可用 -Proxy 覆盖;
+#  - 已存在的 tag 不重复建,只在缺附件时补传(幂等,可反复跑);
+#  - 更新日志自动取 Dev\tools\Updata.txt 里与 H700 版本号对应的那一节;
+#  - GitHub 会把附件名里的空格换成点: MuMuPlayer-H700 v0.3.15.zip -> MuMuPlayer-H700.v0.3.15.zip
+#  (本文件含中文字符串,必须保存为 UTF-8 with BOM —— PS 5.1 否则按 ANSI 读会解析错)
+param(
+    [string]$Proxy = 'socks5h://127.0.0.1:10808',
+    [switch]$DryRun
+)
+$ErrorActionPreference = 'Stop'
+$devRoot  = Split-Path -Parent $PSScriptRoot
+$projRoot = Split-Path -Parent $devRoot
+$relDir   = Join-Path $devRoot 'release'
+$repo     = 'sd5212146/MuMu_Player-Open'
+
+function Get-Version([string]$cfgPath) {
+    (Select-String -Path $cfgPath -Pattern '^VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+}
+$vH = Get-Version (Join-Path $projRoot 'h700\core\config.py')
+$vM = Get-Version (Join-Path $projRoot 'miyoo\core\config.py')
+
+# 从 Updata.txt 取基号(vH)对应小节:标题行之后,到下一个 "^v<数字>" 行之前
+$up = @(Get-Content (Join-Path $PSScriptRoot 'Updata.txt') -Encoding UTF8)
+$start = -1; $end = $up.Count
+for ($i = 0; $i -lt $up.Count; $i++) {
+    if ($start -lt 0) {
+        if ($up[$i] -match ('^v' + [regex]::Escape($vH) + '(\s|/)')) { $start = $i }
+    } elseif ($up[$i] -match '^v\d') { $end = $i; break }
+}
+if ($start -lt 0) { throw "Updata.txt 里找不到 v$vH 的小节" }
+$changes = (@($up[($start + 1)..($end - 1)] | Where-Object { $_.Trim() -ne '' }) -join "`n").Trim()
+
+$items = @(
+    @{ tag = "v$vH"
+       name = "MuMuPlayer v$vH (H700 / ANBERNIC RG34XX-SP)"
+       zip = Join-Path $relDir "MuMuPlayer-H700 v$vH.zip"
+       install = '解压 `MuMuPlayer-H700 v' + $vH + '.zip` 到 TF 卡根目录(得到 `Roms/APPS/...`),回到启动器菜单进入 "MuMuPlayer"。包内带 `Readme.txt` 与 `Updata.txt`。' }
+    @{ tag = "v$vM"
+       name = "MuMuPlayer v$vM (MIYOO Flip 355)"
+       zip = Join-Path $relDir "MuMuPlayer-MIYOO v$vM.zip"
+       install = '解压 `MuMuPlayer-MIYOO v' + $vM + '.zip` 到 SD 卡根目录(得到 `App/MuMuPlayer/`),启动器(RApp/dmenu)里出现 "MuMuPlayer"。包内带 `Readme.txt` 与 `Updata.txt`。' }
+)
+
+foreach ($it in $items) {
+    if (-not (Test-Path $it.zip)) { throw "missing zip: $($it.zip) (先跑 make_release*.ps1)" }
+    $it.body = "## 安装`n$($it.install)`n`n## 更新日志`n$changes`n`n完整说明见包内 Readme.txt;完整历史见仓库 Dev/tools/Updata.txt。"
+}
+
+if ($DryRun) {
+    foreach ($it in $items) {
+        Write-Output ("[dry-run] {0}  {1}  ({2:N0} bytes)" -f $it.tag, (Split-Path $it.zip -Leaf), (Get-Item $it.zip).Length)
+        Write-Output ("  name: " + $it.name)
+        Write-Output ("  body lines: " + ($it.body -split "`n").Count)
+    }
+    exit 0
+}
+
+# ---- 认证:从凭据管理器取 token,写进 curl 配置文件(不出现在命令行) ----
+$env:GIT_TERMINAL_PROMPT = '0'
+$credOut = ("protocol=https`nhost=github.com`npath=$repo.git`n`n" | git credential fill 2>$null)
+$tok = ($credOut | Select-String '^password=' | ForEach-Object { $_.Line.Substring(9) })
+if (-not $tok) { throw 'git 凭据管理器里没有 github.com 的凭据(先 git push 一次让它记住)' }
+$cfg = Join-Path $env:TEMP ('gh_curl_cfg_{0}.txt' -f $PID)
+Set-Content -Path $cfg -Value @(
+    "proxy = `"$Proxy`""
+    "header = `"Authorization: Bearer $tok`""
+    'header = "Accept: application/vnd.github+json"'
+    'header = "X-GitHub-Api-Version: 2022-11-28"'
+) -Encoding ASCII
+
+function Invoke-Curl([string[]]$curlArgs) {
+    $r = & curl.exe --config $cfg -sS --max-time 300 @curlArgs
+    return ($r -join "`n")
+}
+
+try {
+    $api = "https://api.github.com/repos/$repo"
+    foreach ($it in $items) {
+        $relId = $null
+        $exist = Invoke-Curl @("$api/releases/tags/$($it.tag)")
+        try { $ej = $exist | ConvertFrom-Json } catch { $ej = $null }
+        if ($ej -and $ej.id) {
+            $relId = [long]$ej.id
+            Write-Output ("release {0} 已存在(id={1}),同步标题/说明并检查附件…" -f $it.tag, $relId)
+            # 说明文字可能随 Updata.txt 改过,重新 PATCH 一次保持同步
+            $pl = @{ name = $it.name; body = $it.body } | ConvertTo-Json -Depth 5
+            $pf = Join-Path $env:TEMP ("gh_rel_p_{0}_{1}.json" -f $it.tag, $PID)
+            [IO.File]::WriteAllText($pf, $pl, (New-Object System.Text.UTF8Encoding($false)))
+            $null = Invoke-Curl @('-X', 'PATCH', '-H', 'Content-Type: application/json', '--data-binary', "@$pf", "$api/releases/$relId")
+            Remove-Item $pf -Force -ErrorAction SilentlyContinue
+            # GitHub 把附件名的空格换成点,按那个名字比对是否已传过
+            $want = (Split-Path $it.zip -Leaf) -replace ' ', '.'
+            $have = @($ej.assets | ForEach-Object { $_.name })
+            if ($have -contains $want) {
+                Write-Output ("  asset 已存在: {0} —— 跳过(要换包请先在网页上删掉旧附件)" -f $want)
+                continue
+            }
+        } else {
+            $payload = @{ tag_name = $it.tag; target_commitish = 'main'; name = $it.name
+                          body = $it.body; draft = $false; prerelease = $false } | ConvertTo-Json -Depth 5
+            $jf = Join-Path $env:TEMP ("gh_rel_{0}_{1}.json" -f $it.tag, $PID)
+            [IO.File]::WriteAllText($jf, $payload, (New-Object System.Text.UTF8Encoding($false)))
+            $resp = Invoke-Curl @('-X', 'POST', '-H', 'Content-Type: application/json', '--data-binary', "@$jf", "$api/releases")
+            Remove-Item $jf -Force -ErrorAction SilentlyContinue
+            try { $rj = $resp | ConvertFrom-Json } catch { throw "bad create response: $resp" }
+            if (-not $rj.id) { throw "create release failed: $resp" }
+            $relId = [long]$rj.id
+            Write-Output ("release {0} created: id={1} html={2}" -f $it.tag, $relId, $rj.html_url)
+        }
+
+        $enc = [Uri]::EscapeDataString((Split-Path $it.zip -Leaf))
+        $up = Invoke-Curl @('-X', 'POST', '-H', 'Content-Type: application/zip', '--data-binary', "@$($it.zip)",
+                            "https://uploads.github.com/repos/$repo/releases/$relId/assets?name=$enc")
+        try { $aj = $up | ConvertFrom-Json } catch { throw "bad upload response: $up" }
+        if (-not $aj.id) { throw "asset upload failed: $up" }
+        Write-Output ("  asset: {0}  size={1}  state={2}" -f $aj.name, $aj.size, $aj.state)
+    }
+    Write-Output 'DONE'
+} finally {
+    Remove-Item $cfg -Force -ErrorAction SilentlyContinue
+}
