@@ -35,7 +35,7 @@ Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer）�
 | --- | --- | --- |
 | ANBERNIC RG34XX-SP（H700） | `MuMuPlayer-H700 v<版本>.zip` | 解压到 **TF 卡根目录**，得到 `Roms/APPS/mu_music/`、`Roms/APPS/MuMuPlayer.sh`、`Roms/APPS/Imgs/MuMuPlayer.png`，回到启动器菜单进入 “MuMuPlayer” |
 | MIYOO Flip 355 | `MuMuPlayer-MIYOO v<版本>M.zip` | 解压到 **SD 卡根目录**，得到 `App/MuMuPlayer/`（含 `launch.sh` / `config.json` / `icon.png`），启动器（RApp/dmenu）里出现 “MuMuPlayer” |
-| Anbernic RG Rotate（Android） | 源码在 [`android/`](android/README.md)，APK 需自行构建 | 用 Android Studio 打开 `android/`，或命令行 `cd android && gradlew assembleDebug`（Windows 用 `gradlew.bat`），安装 `app/build/outputs/apk/debug/app-debug.apk`；详见 [`android/README.md`](android/README.md) |
+| Anbernic RG Rotate（Android） | `MuMuPlayer-Android v1.2.66.apk` | 直接安装 APK 到 RG Rotate（Android 9+）；源码与构建说明见 [`android/README.md`](android/README.md) |
 
 - 每个包里都带 `Readme.txt`（安装 / 按键 / 功能）与 `Updata.txt`（更新日志）。
 - 也可以在 [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) 页直接下载（每个版本两个 release：`vX.Y.Z` 给 H700，`vX.Y.ZM` 给 MIYOO）。
@@ -171,7 +171,7 @@ Release packages live in [`Dev/release/`](Dev/release/) of this repository:
 | --- | --- | --- |
 | ANBERNIC RG34XX-SP (H700) | `MuMuPlayer-H700 v<version>.zip` | Unzip to the **root of the TF card** → `Roms/APPS/mu_music/`, `Roms/APPS/MuMuPlayer.sh`, `Roms/APPS/Imgs/MuMuPlayer.png`; then pick “MuMuPlayer” in the launcher menu |
 | MIYOO Flip 355 | `MuMuPlayer-MIYOO v<version>M.zip` | Unzip to the **root of the SD card** → `App/MuMuPlayer/` (`launch.sh` / `config.json` / `icon.png`); “MuMuPlayer” appears in the launcher (RApp/dmenu) |
-| Anbernic RG Rotate (Android) | Source in [`android/`](android/README.md); build the APK yourself | Open `android/` in Android Studio, or run `cd android && gradlew assembleDebug` (`gradlew.bat` on Windows), then install `app/build/outputs/apk/debug/app-debug.apk`; see [`android/README.md`](android/README.md) for details |
+| Anbernic RG Rotate (Android) | `MuMuPlayer-Android v1.2.66.apk` | Install the APK on RG Rotate directly (Android 9+); source and build notes in [`android/README.md`](android/README.md) |
 
 - Every package bundles `Readme.txt` (install / controls / features) and `Updata.txt` (changelog).
 - You can also download directly from the [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) page (two releases per version: `vX.Y.Z` for H700, `vX.Y.ZM` for MIYOO).
