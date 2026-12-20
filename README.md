@@ -110,3 +110,12 @@ meta/cover.py        封面获取
 
 - 本项目为个人作品，未附带开源许可证文件；如需使用、分发或二次开发，请先联系作者。
 - 歌词 / 封面来自各在线音乐服务，版权归原服务与权利人所有，仅供个人学习与自用。
+## 展示
+<img width="686" height="518" alt="image" src="https://github.com/user-attachments/assets/4823078e-94b3-4424-8c27-a9c3c0ed7252" />
+
+<img width="968" height="475" alt="image" src="https://github.com/user-attachments/assets/c69b892b-6845-4473-bc40-ff54029aff67" />
+
+<img width="704" height="434" alt="image" src="https://github.com/user-attachments/assets/883e11e7-5d19-482b-99db-976f43a75f4e" />
+
+
+
