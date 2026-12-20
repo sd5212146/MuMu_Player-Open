@@ -67,6 +67,13 @@ if (Test-Path $upSrc) {
     Write-Host "no Updata source at $upSrc, skipping"
 }
 
+# 4c) LICENSE (GPL-3.0) staged at zip root: distributing the binary without the
+#     licence text would not satisfy the licence, so this one is mandatory.
+$licSrc = "$projRoot\LICENSE"
+if (-not (Test-Path $licSrc)) { throw "missing LICENSE: $licSrc" }
+Copy-Item $licSrc "$stage\LICENSE" -Force
+Write-Host "LICENSE staged"
+
 Write-Host "=== MIYOO release v$version ==="
 Get-ChildItem $stage -Recurse -File | ForEach-Object {
     "  {0,9}  {1}" -f $_.Length, $_.FullName.Replace("$stage\", '')

@@ -30,3 +30,8 @@ MuMuPlayer v0.3.15M · 音乐播放器（MIYOO Flip 355）
 
 五、卸载
 删除 SD 卡上的 App/MuMuPlayer/ 目录，以及 Saves/mu_music/（应用数据）即可。
+
+六、许可
+本项目以 GNU General Public License v3.0（GPL-3.0）许可发布，完整条款见包内 LICENSE。
+你可以自由使用、修改、分发；但对外分发修改版或衍生作品时必须同样以 GPL-3.0 开源。
+源码：https://github.com/sd5212146/MuMu_Player-Open

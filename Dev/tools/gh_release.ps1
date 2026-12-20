@@ -1,15 +1,17 @@
 ﻿# 把 Dev\release\ 里的两个发布包发到 GitHub Releases(每个产品一个 release + zip 附件)。
-# 用法: powershell -ExecutionPolicy Bypass -File Dev\tools\gh_release.ps1 [-DryRun] [-Proxy socks5h://127.0.0.1:10808]
+# 用法: powershell -ExecutionPolicy Bypass -File Dev\tools\gh_release.ps1 [-DryRun] [-ReplaceAssets] [-Proxy socks5h://127.0.0.1:10808]
 # 说明:
 #  - 凭据用 git 的 Windows 凭据管理器里已存的那份(与 git push 同一份),脚本里不写 token;
 #  - 本机访问 github 走 v2rayN 的 socks5,可用 -Proxy 覆盖;
 #  - 已存在的 tag 不重复建,只在缺附件时补传(幂等,可反复跑);
+#  - -ReplaceAssets: 同名附件已存在时先删旧再传新(包体内容改了就用这个);
 #  - 更新日志自动取 Dev\tools\Updata.txt 里与 H700 版本号对应的那一节;
 #  - GitHub 会把附件名里的空格换成点: MuMuPlayer-H700 v0.3.15.zip -> MuMuPlayer-H700.v0.3.15.zip
 #  (本文件含中文字符串,必须保存为 UTF-8 with BOM —— PS 5.1 否则按 ANSI 读会解析错)
 param(
     [string]$Proxy = 'socks5h://127.0.0.1:10808',
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$ReplaceAssets
 )
 $ErrorActionPreference = 'Stop'
 $devRoot  = Split-Path -Parent $PSScriptRoot
@@ -47,7 +49,7 @@ $items = @(
 
 foreach ($it in $items) {
     if (-not (Test-Path $it.zip)) { throw "missing zip: $($it.zip) (先跑 make_release*.ps1)" }
-    $it.body = "## 安装`n$($it.install)`n`n## 更新日志`n$changes`n`n完整说明见包内 Readme.txt;完整历史见仓库 Dev/tools/Updata.txt。"
+    $it.body = "## 安装`n$($it.install)`n`n## 更新日志`n$changes`n`n完整说明见包内 Readme.txt;完整历史见仓库 Dev/tools/Updata.txt。本项目以 GPL-3.0 发布,包内含 LICENSE。"
 }
 
 if ($DryRun) {
@@ -96,8 +98,13 @@ try {
             $want = (Split-Path $it.zip -Leaf) -replace ' ', '.'
             $have = @($ej.assets | ForEach-Object { $_.name })
             if ($have -contains $want) {
-                Write-Output ("  asset 已存在: {0} —— 跳过(要换包请先在网页上删掉旧附件)" -f $want)
-                continue
+                if (-not $ReplaceAssets) {
+                    Write-Output ("  asset 已存在: {0} —— 跳过(要换包加 -ReplaceAssets 或先在网页上删掉旧附件)" -f $want)
+                    continue
+                }
+                $old = @($ej.assets | Where-Object { $_.name -eq $want })[0]
+                $null = Invoke-Curl @('-X', 'DELETE', "$api/releases/assets/$($old.id)")
+                Write-Output ("  已删除旧附件: {0},准备重传" -f $want)
             }
         } else {
             $payload = @{ tag_name = $it.tag; target_commitish = 'main'; name = $it.name

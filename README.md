@@ -101,14 +101,22 @@ meta/cover.py        封面获取
 | 远程命令 | `rc.ps1` / `put.ps1` / `get.ps1` / `runsh.ps1` | `adbsh.ps1` |
 
 - 出包只依赖本仓库：`Dev/tools/readme-*.txt` 是包内 Readme 的源文件，`Dev/deps/` 的依赖包会一起打进 zip。
-- 发 GitHub Release：`Dev\tools\gh_release.ps1`（把 `Dev\release\` 两个 zip 发到 Releases 页，说明自动取 `Updata.txt` 当前版本小节；已存在则不重建，只同步说明并补缺的附件；支持 `-DryRun`）。
+- 发 GitHub Release：`Dev\tools\gh_release.ps1`（把 `Dev\release\` 两个 zip 发到 Releases 页，说明自动取 `Updata.txt` 当前版本小节；已存在则不重建，只同步说明并补缺的附件；`-DryRun` 预览，`-ReplaceAssets` 删旧附件重传）。
 - 脚本里的设备地址 / 序列号 / 口令是作者开发机的默认值，**请按自己的设备修改**（`rc.ps1`、`put.ps1`、`get.ps1`、`push_key.ps1` 的 `-Ip` / 口令，`deploy_miyoo.ps1`、`adbsh.ps1` 的序列号）。
 - H700 脚本依赖 [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell 模块；MIYOO 脚本需要 adb（建议 platform-tools 1.0.41+）。
 - 自检脚本会临时改设备上的设置/队列数据并在结束时还原，不改坏用户配置。
 
+## 许可证
+
+本项目以 **GNU General Public License v3.0（GPL-3.0）** 发布，完整条款见 [`LICENSE`](LICENSE)（版权归 MuMuPlayer 作者所有）。
+
+- ✅ **可以**：自由使用、修改、分发，包括用于个人或商业用途。
+- ⚠️ **对外分发本程序或其修改版 / 衍生作品时，必须同样以 GPL-3.0 开源**（附带源码或有效的源码获取途径），保留原作者版权与许可证声明，并说明你改了什么。
+- ❌ **不允许**：把本程序或其衍生作品闭源分发（如需闭源授权，请先联系作者另行协商）。
+- 本程序按“现状”提供，不附带任何担保。
+
 ## 说明
 
-- 本项目为个人作品，未附带开源许可证文件；如需使用、分发或二次开发，请先联系作者。
 - 歌词 / 封面来自各在线音乐服务，版权归原服务与权利人所有，仅供个人学习与自用。
 ## 展示
 <img width="686" height="518" alt="image" src="https://github.com/user-attachments/assets/4823078e-94b3-4424-8c27-a9c3c0ed7252" />

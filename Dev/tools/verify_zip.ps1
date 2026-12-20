@@ -26,7 +26,7 @@ $want = @($srcFiles | ForEach-Object {
     'Roms/APPS/mu_music/' + $_.FullName.Substring($src.Length + 1).Replace('\', '/')
 })
 $want += 'Roms/APPS/mu_music/sdl2.zip', 'Roms/APPS/mu_music/pillow.tar.gz'
-$want += 'Roms/APPS/MuMuPlayer.sh', 'Roms/APPS/Imgs/MuMuPlayer.png', 'Readme.txt', 'Updata.txt'
+$want += 'Roms/APPS/MuMuPlayer.sh', 'Roms/APPS/Imgs/MuMuPlayer.png', 'Readme.txt', 'Updata.txt', 'LICENSE'
 
 $fail = 0
 function Chk([bool]$ok, [string]$msg) {
@@ -92,6 +92,12 @@ try {
     $rdSrc = @(Get-Content $docSrc -Encoding UTF8)
     # body must be the doc source with only the header line allowed to differ
     Chk (@($rd | Select-Object -Skip 1).Count -eq @($rdSrc | Select-Object -Skip 1).Count) 'Readme body length matches the doc source'
+    # GPL: 分发二进制必须随包带上许可证全文,且与仓库根那份一致
+    $licOut = Join-Path $dst 'LICENSE'
+    $licSrc = Join-Path $projRoot 'LICENSE'
+    $licOk = (Test-Path $licOut) -and (Test-Path $licSrc) -and
+             ((Get-FileHash $licOut -Algorithm SHA1).Hash -eq (Get-FileHash $licSrc -Algorithm SHA1).Hash)
+    Chk $licOk 'LICENSE identical to repo LICENSE'
 } finally {
     Remove-Item $dst -Recurse -Force
 }
