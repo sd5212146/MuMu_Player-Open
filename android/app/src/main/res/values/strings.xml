@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">MuMu Player</string>
+    <string name="widget_compact_desc">显示当前歌曲信息和播放控制</string>
+    <string name="widget_full_desc">显示专辑封面、歌词和播放控制</string>
+    <string name="widget_flex_name">MuMu Player 外屏</string>
+    <string name="widget_flex_desc">在折叠屏外屏（Flex Window）显示播放控制</string>
+    <string name="widget_flex2_name">MuMu Player 外屏·锁屏风</string>
+    <string name="widget_flex2_desc">锁屏控件风格的折叠屏外屏播放小组件</string>
+</resources>

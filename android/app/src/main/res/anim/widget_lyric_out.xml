@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 外屏小组件歌词换行：旧句快速上移淡出，为新句让位 -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:anim/accelerate_interpolator">
+
+    <alpha
+        android:fromAlpha="1.0"
+        android:toAlpha="0.0"
+        android:duration="160" />
+
+    <translate
+        android:fromYDelta="0"
+        android:toYDelta="-40%"
+        android:duration="160" />
+</set>

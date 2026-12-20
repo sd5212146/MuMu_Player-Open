@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 锁屏风小组件专用渐变：比全屏风 scrim 更淡（锁屏控件四段渐变 0.18/0.06/0.14/0.30 的近似），避免整体过黑 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#30000000"
+        android:centerColor="#14000000"
+        android:endColor="#59000000" />
+</shape>

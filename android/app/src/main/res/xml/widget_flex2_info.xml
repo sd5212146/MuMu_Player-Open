@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flex Window 外屏小组件 2（锁屏控件风格）：官方要求 minWidth/minHeight + resizeMode + keyguard -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="352dp"
+    android:minHeight="330dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="250dp"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_flex2"
+    android:previewLayout="@layout/widget_flex2"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="keyguard"
+    android:label="@string/widget_flex2_name"
+    android:description="@string/widget_flex2_desc" />
