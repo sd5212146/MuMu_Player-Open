@@ -1,3 +1,5 @@
+<a name="chinese"></a>
+
 # MuMuPlayer
 
 面向复古掌机的开源音乐播放器 —— 目前支持 **ANBERNIC RG34XX-SP（H700）** 与 **MIYOO Flip 355**。
@@ -6,6 +8,8 @@
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
 
 > 当前版本：H700 `v0.3.15` / MIYOO `v0.3.15M`，更新日志见 [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt)。
+
+<p align="center"><b>中文</b> | <a href="#english">English</a></p>
 
 ---
 
@@ -125,5 +129,127 @@ meta/cover.py        封面获取
 
 <img width="704" height="434" alt="image" src="https://github.com/user-attachments/assets/883e11e7-5d19-482b-99db-976f43a75f4e" />
 
+---
 
+<a name="english"></a>
 
+# 🇬🇧 English
+
+<p align="center"><a href="#chinese">中文</a> | <b>English</b></p>
+
+An open-source music player for retro handhelds — currently supporting **ANBERNIC RG34XX-SP (H700)** and **MIYOO Flip 355**.
+
+Playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
+
+> Current versions: H700 `v0.3.15` / MIYOO `v0.3.15M`. For the changelog see [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt).
+
+## Features
+
+- **Format support**: mp3 / flac / ape / wav / ogg / aac / m4a / wma…, fixed 48 kHz output to reduce pops when switching tracks
+- **Library**: folder grouping, favorites, sorting (title / artist / album / filename / duration)
+- **Search**: on-screen keyboard input; tiered matching across title / pinyin initials / artist & album / folder name
+- **Playback**: sequential / loop / single / shuffle, previous / next, seek by dragging, playback speed, sleep timer, gapless playback (experimental)
+- **Audio**: 10-band equalizer (built-in presets + custom ±12 dB per band)
+- **Lyrics**: local `.lrc` + multiple online sources (NetEase / QQ / Kugou / Kuwo / Migu / LRCLIB), offset, font size, full-screen lyrics
+- **Album art**: embedded / folder covers / online (iTunes / NetEase / Deezer); spinning cover and blurred backdrop on the player page
+- **UI**: multiple themes, Chinese / English, key hints, simplified display, status bar (battery / charging / network)
+- **Handheld integration**: lid-close standby, lid-close backlight blanking, backlight control, hardware volume keys, long-press to quit
+- **Offline bootstrap**: if PySDL2 / Pillow are missing, the first launch unpacks and installs them offline from bundled zips
+
+## Download & Install
+
+Release packages live in [`Dev/release/`](Dev/release/) of this repository:
+
+| Device | Package | Install |
+| --- | --- | --- |
+| ANBERNIC RG34XX-SP (H700) | `MuMuPlayer-H700 v<version>.zip` | Unzip to the **root of the TF card** → `Roms/APPS/mu_music/`, `Roms/APPS/MuMuPlayer.sh`, `Roms/APPS/Imgs/MuMuPlayer.png`; then pick “MuMuPlayer” in the launcher menu |
+| MIYOO Flip 355 | `MuMuPlayer-MIYOO v<version>M.zip` | Unzip to the **root of the SD card** → `App/MuMuPlayer/` (`launch.sh` / `config.json` / `icon.png`); “MuMuPlayer” appears in the launcher (RApp/dmenu) |
+
+- Every package bundles `Readme.txt` (install / controls / features) and `Updata.txt` (changelog).
+- You can also download directly from the [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) page (two releases per version: `vX.Y.Z` for H700, `vX.Y.ZM` for MIYOO).
+- Put music in the default scan directories (H700: `music` / `Music` under `/mnt/mmc`; MIYOO: `/mnt/sdcard/music`) — the library auto-scans on entry.
+- The MIYOO build relies on the device's pyui Python 3.10 (PIL + PySDL2) and `/mnt/sdcard/Emu/MPV/mpv`.
+
+## Controls (Gamepad)
+
+| Button | Action |
+| --- | --- |
+| `L1` / `R1` | Switch page: Library / Player / Settings |
+| Library `↑↓` / `←→` | Select / page-by-page turning (`A` enter · play, `B` back · exit) |
+| Library `X` | Cycle sort order (title / artist / album / filename / duration) |
+| Library `Y` | Search (D-pad picks characters, `A` type, `B` backspace, `X` clear, `Y`/`START` show results) |
+| `L2` / `R2` | Previous / next track (double-press to prevent mistaps by default; can be disabled in Settings) |
+| `START` | Play / pause |
+| `SELECT` | Full-screen player page (cover layer / lyrics layer) |
+| `MENU` | Cycle play mode (long-press to quit) |
+| `X` / `Y` (player page) | Favorite / cycle play mode |
+| Volume `+` / `-` | Hardware volume keys |
+| Settings page `←→` | Page turning; `A` enter / execute, `B` go back one level |
+
+The settings home page is fixed to six entries: **Display / Audio / Function / Lyrics & Covers / Data & About / Quit** (press `A` on the last one to quit directly).
+
+## Repository Structure
+
+```
+h700/                H700 (ANBERNIC RG34XX-SP, 720×480) source
+miyoo/               MIYOO Flip 355 (640×480) source
+Dev/
+├── tools/           build / deploy / self-check scripts, Readme & changelog sources
+├── deps/            bundled dependencies (sdl2.zip / pillow.tar.gz)
+├── release/         release zip packages
+└── _tmp/            scratch output (staging, screenshots, pulled logs; not tracked)
+```
+
+Source layout of one platform (both platforms share the same structure; device differences live in `config.py` / `input.py` / `player.py`):
+
+```
+main.py              entry point
+core/config.py       version (single source VERSION), paths, default settings
+core/library.py      scanning / grouping / classification
+core/player.py       mpv process and JSON IPC control
+core/tags.py         tag and cover extraction
+core/eq.py           10-band equalizer
+core/batch.py        batch lyrics / cover fetching
+core/installer.py    media component (mpv etc.) detection & installation
+core/deps.py         runtime self-check and bundled-dependency bootstrap
+core/logger.py       logging
+core/i18n.py         Chinese / English string table
+ui/app.py            UI and key state machine
+ui/graphic.py        SDL2 + Pillow drawing wrapper
+ui/theme.py          themes
+ui/input.py          gamepad input
+meta/lyrics.py       lyrics fetching / parsing
+meta/cover.py        cover fetching
+```
+
+## Build & Debug from Source
+
+Scripts live in `Dev/tools/` (Windows PowerShell; device-side parts are bash scripts):
+
+| Task | H700 (SSH) | MIYOO (adb) |
+| --- | --- | --- |
+| Build release | `make_release.ps1` | `make_release_miyoo.ps1` |
+| Verify release | `verify_zip.ps1` | (same script, adapted per device) |
+| Deploy to device | `deploy.ps1` | `deploy_miyoo.ps1` |
+| Device self-check | `runsh.ps1 -Script Dev\tools\check_app.sh` | `adbsh.ps1 -Script Dev\tools\check_miyoo.sh` |
+| Remote command | `rc.ps1` / `put.ps1` / `get.ps1` / `runsh.ps1` | `adbsh.ps1` |
+
+- Building depends only on this repository: `Dev/tools/readme-*.txt` are the sources of the in-package Readme, and `Dev/deps/` gets packaged into the zip.
+- Publishing a GitHub Release: `Dev\tools\gh_release.ps1` (uploads both zips in `Dev\release\` to the Releases page; notes are taken from the current-version section of `Updata.txt`; if a release already exists it is not recreated — notes are synced and missing assets uploaded; `-DryRun` previews, `-ReplaceAssets` deletes the old asset and re-uploads).
+- Device address / serial / password in the scripts are defaults for the author's dev machine — **change them to your own device** (`-Ip` / password in `rc.ps1`, `put.ps1`, `get.ps1`, `push_key.ps1`; serial in `deploy_miyoo.ps1`, `adbsh.ps1`).
+- H700 scripts require the [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell module; MIYOO scripts require adb (platform-tools 1.0.41+ recommended).
+- Self-check scripts temporarily modify settings/queue data on the device and restore it afterwards, so user configuration is not left broken.
+
+## License
+
+Released under the **GNU General Public License v3.0 (GPL-3.0)** — full text in [`LICENSE`](LICENSE) (copyright belongs to the MuMuPlayer author).
+
+- ✅ **Allowed**: free use, modification and distribution, including personal or commercial use.
+- ⚠️ **Any redistribution of this program or a modified / derived version must stay open-source under GPL-3.0** (ship the source or a valid way to obtain it), keep the original copyright and license notices, and state what you changed.
+- ❌ **Not allowed**: distributing this program or derived works in closed-source form (for a closed-source license, contact the author first).
+- Provided “as is”, without any warranty.
+
+## Notes
+
+- Lyrics / covers come from online music services; copyright belongs to the respective services and rights holders — for personal study and use only.
+- Screenshots: see the 展示 section above.
