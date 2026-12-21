@@ -754,6 +754,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 val nextIndex = currentIndex + i
                 if (nextIndex >= songs.size) break
                 val song = songs[nextIndex]
+                // 视频一律不联网（「听视频」）
+                if (song.isVideo) continue
                 // 跳过异常时长歌曲（<15s 或 >12min）
                 if (stateManager.isSkipShortLongSongs() && song.duration > 0 &&
                     (song.duration < 15_000L || song.duration > 720_000L)) {

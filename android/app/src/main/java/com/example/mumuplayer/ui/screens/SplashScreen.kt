@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
@@ -31,7 +33,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.example.mumuplayer.R
 import com.example.mumuplayer.data.model.PlayerTheme
 import com.example.mumuplayer.ui.theme.LocalWalkmanTheme
 import com.example.mumuplayer.data.localization.currentAppStrings
@@ -81,11 +85,27 @@ fun SplashScreen() {
     }
 
     val walkmanTheme = LocalWalkmanTheme.current
+    // 版本号从 PackageManager 取(项目没启用 buildConfig,与 SettingsScreen 一致)
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val appVersion = remember {
+        try {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "1.0"
+        } catch (_: Exception) {
+            "1.0"
+        }
+    }
 
+    // 与 H700/MIYOO 的启动页对齐:蓝色垂直渐变 + LOGO + 标题 + 副标题 + 底部版本号
+    // (h700/ui/app.py: render_splash 用 #2196f3→#0d47a1 + logo.png + APP_NAME + 副标题)
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(androidx.compose.ui.graphics.Color(0xFF2196F3),
+                           androidx.compose.ui.graphics.Color(0xFF0D47A1))
+                )
+            )
             .drawBehind {
                 if (walkmanTheme.isWalkmanTheme) {
                     val size = this.size
@@ -106,33 +126,41 @@ fun SplashScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // 动画音符图标
-            Icon(
-                imageVector = Icons.Default.MusicNote,
+            // LOGO(与掌机用的同一张 mumu.png),轻微呼吸缩放
+            Image(
+                painter = painterResource(id = R.drawable.mumu),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(96.dp)
                     .scale(pulseScale)
-                    .rotate(rotation),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
             // 应用名称
             Text(
                 text = "MuMu Player",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = androidx.compose.ui.graphics.Color.White
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // 副标题(掌机是「MuMu 音乐 · Linux 掌机版」)
+            Text(
+                text = "MuMu 音乐 · Android 版",
+                style = MaterialTheme.typography.bodyMedium,
+                color = androidx.compose.ui.graphics.Color(0xFFE3F2FD)
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
 
             // 加载指示器
             CircularProgressIndicator(
                 modifier = Modifier.size(28.dp),
-                strokeWidth = 2.5.dp
+                strokeWidth = 2.5.dp,
+                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -141,8 +169,18 @@ fun SplashScreen() {
             Text(
                 text = String.format(strings.loadingPageFmt, dotsText),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = androidx.compose.ui.graphics.Color(0xFFBBDEFB)
             )
         }
+
+        // 底部版本号(与掌机一样放在底边)
+        Text(
+            text = appVersion,
+            style = MaterialTheme.typography.bodySmall,
+            color = androidx.compose.ui.graphics.Color(0xFFBBDEFB),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 20.dp)
+        )
     }
 }

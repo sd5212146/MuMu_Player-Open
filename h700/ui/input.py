@@ -116,19 +116,33 @@ class InputManager:
                 if t0 is not None and (time.time() - t0) * 1000 >= self.hold_ms:
                     self.q.put(name + "_HOLD")
         elif etype == EV_ABS:
+            # 方向键走 EV_ABS(HAT),不在 CODE_NAME 里。以前 down/down_at 只由
+            # EV_KEY 维护 → `is_down("LEFT")` 恒为 False,长按左右连发调进度失效。
             if code == HAT_Y:
                 if value == self._hat_y:
                     return
+                prev = DY.get(self._hat_y)
+                if prev:
+                    self.down.discard(prev)
+                    self.down_at.pop(prev, None)
                 self._hat_y = value
                 d = DY.get(value)
                 if d:
+                    self.down.add(d)
+                    self.down_at[d] = time.time()
                     self.q.put(d)
             elif code == HAT_X:
                 if value == self._hat_x:
                     return
+                prev = DX.get(self._hat_x)
+                if prev:
+                    self.down.discard(prev)
+                    self.down_at.pop(prev, None)
                 self._hat_x = value
                 d = DX.get(value)
                 if d:
+                    self.down.add(d)
+                    self.down_at[d] = time.time()
                     self.q.put(d)
             # 摇杆 code 0..5 忽略
 

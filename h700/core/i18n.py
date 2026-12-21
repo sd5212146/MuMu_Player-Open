@@ -70,6 +70,8 @@ EN = {
     "未找到匹配歌词": "No lyrics found",
     "未开启在线歌词": "Online lyrics off",
     "暂无歌词": "No lyrics",
+    "当前是视频文件": "This is a video file",
+    "不联网获取 歌词/封面 信息": "no online lyrics / cover fetch",
 
     # 播放模式
     "顺序播放": "Sequential",
@@ -90,6 +92,9 @@ EN = {
     "已经在安装了,请稍候": "Already installing, please wait",
     "本机已具备,无需安装": "Already installed, nothing to do",
     "扫描中…": "Scanning…",
+    "重新扫描中…": "Rescanning…",
+    " · 已挡掉 %d 项异常时长": " · %d odd-length hidden",
+    "已同时关闭:%s": "Also turned off: %s",
     "缓存已清空(%d 个文件)": "Cache cleared (%d files)",
     "开始批量获取%s,待处理 %d 首": "Fetching %s for %d songs",
     "没有需要获取的歌曲": "Nothing to fetch",
@@ -187,6 +192,8 @@ EN = {
     "重新扫描歌曲": "Rescan music",
     "进入音乐库时自动扫描": "Auto-scan in library",
     "跳过歌曲过少的目录": "Skip small folders",
+    "扫描视频文件(听视频)": "Scan video files",
+    "扫描视频文件": "Video scan",
     "跳过异常时长歌曲": "Skip abnormal duration",
     "扫描位置": "Scan locations",
     "在线歌词": "Online lyrics",
@@ -216,13 +223,17 @@ EN = {
         "Keep audio open across tracks; turn off if silent",
     "清除歌词、封面和应用缓存": "Clear lyrics/cover/app cache",
     "打开音乐库时检查并扫描新歌曲": "Check for new songs in library",
+    "mp4/mkv 等也扫进来,只放声音且不联网找歌词封面;开启会同时关闭跳过异常时长":
+        "Add mp4/mkv as songs (audio only, never online fetch); on also clears skip-abnormal",
+    "<15s 或 >12min 不入库也不联网;开启会同时关闭扫描视频":
+        "Under 15s / over 12min: not scanned, no online fetch; on also clears video scan",
     "本地无歌词时联网搜索": "Search online if no lyrics",
     "本地无封面时联网获取": "Fetch online if no cover",
     "获取后同时写同目录 .lrc": "Also save .lrc beside song",
     "歌词早/晚于人声时调": "Fix lyrics ahead/behind vocals",
-    "检查所有歌曲,为无封面歌曲逐个获取并写入":
-        "Find and download missing covers",
-    "为无歌词歌曲逐个联网获取": "Download missing lyrics",
+    "检查所有歌曲,为无封面歌曲逐个获取并写入(视频除外)":
+        "Find and download missing covers (video excluded)",
+    "为无歌词歌曲逐个联网获取": "Download missing lyrics (video excluded)",
     "查看软件功能及操作方法": "Keys and how it works",
     "版本信息、数据源": "Version and data sources",
     "返回启动器(也可长按 SELECT/START)":
@@ -333,6 +344,13 @@ EN = {
     "机身音量键": "Device volume keys",
     "连上 WiFi 后播放时自动获取": "Fetched automatically once on Wi-Fi",
     "设置 → 歌词与封面": "Settings → Lyrics & Covers",
+    "听视频": "Listen to video",
+    "设置→数据与关于:扫描视频文件,只放声音且不联网":
+        "Settings → Data & About: scan video files, audio only, never online",
+    "异常时长": "Odd length",
+    "<15s 或 >12min 不入库也不联网;与扫描视频互斥":
+        "Under 15s / over 12min: kept out of the library, no fetch; "
+        "exclusive with video scan",
     "↑↓ 翻页  B 关闭": "↑↓ scroll   B close",
     "收藏": "Favorite",
     "音乐库 / 播放 / 设置": "Library / Play / Settings",

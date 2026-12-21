@@ -22,8 +22,13 @@ log_file="/tmp/mu_music.log"
 $program > "$log_file" 2>&1
 LAUNCH
 chmod +x "$APPS/MuMuPlayer.sh"
-# 图标:用参考项目的 mumu.png
-if [ -f /tmp/mumu.png ]; then cp /tmp/mumu.png "$APPS/Imgs/MuMuPlayer.png"; fi
+# 图标:优先用手工推的 /tmp/mumu.png,否则直接用包里那份 logo.png ——
+# 只认 /tmp/mumu.png 会让启动器图标漏更新(它一直停在旧版方角图)
+if [ -f /tmp/mumu.png ]; then
+    cp /tmp/mumu.png "$APPS/Imgs/MuMuPlayer.png"
+elif [ -f "$DST/logo.png" ]; then
+    cp "$DST/logo.png" "$APPS/Imgs/MuMuPlayer.png"
+fi
 # 清理旧的中文名版本
 rm -f "$APPS/音乐播放器.sh" "$APPS/Imgs/音乐播放器.png" 2>/dev/null || true
 echo "=== DEPLOYED ==="

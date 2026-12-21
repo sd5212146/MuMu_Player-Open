@@ -70,8 +70,17 @@ def storage_label(root):
     return root
 
 
-def is_audio(path):
-    return path.lower().endswith(config.AUDIO_EXTS)
+def is_audio(path, with_video=True):
+    """是否算“可入库的曲目”。with_video 开启时视频扩展名也算 ——
+    mpv 用 --no-video 启动,放视频只出声音,就是“听视频”。"""
+    low = path.lower()
+    if low.endswith(config.AUDIO_EXTS):
+        return True
+    return bool(with_video) and low.endswith(config.VIDEO_EXTS)
+
+
+def is_video(path):
+    return path.lower().endswith(config.VIDEO_EXTS)
 
 
 class Library:
@@ -80,22 +89,39 @@ class Library:
         self.folders = []          # [(folder_name, folder_path, [Song,...]), ...]
         self._by_path = {}
         self.loaded = False
+        self.with_video = True     # 扫描范围:是否含视频(由 app 按设置写入)
+        self.skip_abnormal = False  # 异常时长的文件不入库(与 with_video 互斥)
+        self.filtered = 0           # 本次扫描按时长挡掉了多少项
 
     # ---- 扫描 ----
     def scan(self, roots=None, progress_cb=None):
-        roots = roots or config.MUSIC_ROOTS
+        if roots is None:
+            roots = list(config.MUSIC_ROOTS)
+            # 只有开了“扫描视频文件”才走视频目录 —— MIYOO 的卡不能整张扫(会超时),
+            # 所以视频单独列在 config.VIDEO_ROOTS,关掉开关就连那棵树都不走。
+            roots += list(getattr(config, "VIDEO_ROOTS", [])) if self.with_video else []
         found = {}
         seen_real = set()
+        seen_root = set()
         for root in roots:
             if not os.path.isdir(root):
                 continue
+            # 卡多为 vfat/exfat(大小写不敏感),/mnt/mmc/Video 与 /mnt/mmc/video
+            # 是同一棵树 —— 不去重会把整目录扫两遍,视频全部重复入库。
+            try:
+                rk = os.path.realpath(root)
+            except OSError:
+                rk = root
+            if rk.lower() in seen_root:
+                continue
+            seen_root.add(rk.lower())
             for dirpath, dirnames, filenames in os.walk(root):
                 # 过滤目录
                 dirnames[:] = [d for d in dirnames
                                if not d.startswith(".")
                                and d.lower() not in config.SKIP_DIR_NAMES]
                 for fn in filenames:
-                    if not is_audio(fn):
+                    if not is_audio(fn, self.with_video):
                         continue
                     full = os.path.join(dirpath, fn)
                     try:
@@ -112,9 +138,33 @@ class Library:
         self.songs = [Song(p) for p in paths]
         self._by_path = {s.path: s for s in self.songs}
         self._merge_cache()
+        self._filter_abnormal()
         self._group_folders()
         self.loaded = True
         return self.songs
+
+    # ---- 异常时长过滤 ----
+    def _drop_by_duration(self, s):
+        """单项该不该因异常时长被挡在曲库外。
+        时长探不到(0)一律保留 —— 宁可多列一首,也别把正常歌弄丢。"""
+        if not self.skip_abnormal:
+            return False
+        d = float(getattr(s, "duration", 0) or 0)
+        return bool(d) and (d < config.ABNORMAL_MIN or d > config.ABNORMAL_MAX)
+
+    def _filter_abnormal(self):
+        self.filtered = 0
+        if not self.skip_abnormal:
+            return
+        keep = []
+        for s in self.songs:
+            if self._drop_by_duration(s):
+                self.filtered += 1
+            else:
+                keep.append(s)
+        if self.filtered:
+            self.songs = keep
+            self._by_path = {x.path: x for x in keep}
 
     def _group_folders(self):
         groups = {}
@@ -150,7 +200,7 @@ class Library:
                 s.title = c.get("title", s.title)
                 s.artist = c.get("artist", "")
                 s.album = c.get("album", "")
-                s.duration = c.get("duration", 0.0)
+                s.duration = c.get("duration", 0.0) or 0.0
                 s.has_meta = c.get("has_meta", False)
             elif tags is not None:
                 info = tags.read_tags(s.path)
@@ -162,7 +212,18 @@ class Library:
                     s.album = info["album"]
                 if any(info.get(k) for k in ("title", "artist", "album")):
                     s.has_meta = True
-                    cache[s.path] = s.to_dict()
+            # 时长:缓存里没有就自己探一次(过滤异常时长与列表排序都要用)。
+            # 视频文件跳过 —— 它们动辄几百 MB,mvhd 又常在尾部,头尾各读 1MB 太慢;
+            # 而“扫描视频”与“跳过异常时长”互斥,开着视频时根本用不到这个判据。
+            if not s.duration and tags is not None and not is_video(s.path):
+                try:
+                    s.duration = float(tags.read_duration(s.path) or 0.0)
+                except Exception:
+                    s.duration = 0.0
+            if s.has_meta or s.duration:
+                new = s.to_dict()
+                if not c or any(c.get(k) != v for k, v in new.items()):
+                    cache[s.path] = new
                     changed = True
         if changed:
             try:
@@ -203,8 +264,20 @@ class Library:
                     continue
                 if self._dir_has_music(full):
                     dirs.append((name, full, True, None))
-            elif is_audio(full):
-                s = self._by_path.get(full) or Song(full)
+            elif is_audio(full, self.with_video):
+                s = self._by_path.get(full)
+                if s is None:
+                    # 不在曲库里:要么被异常时长过滤掉了,要么还没扫到。
+                    # 没扫到的现场探一次时长,保证目录浏览与曲库同一口径。
+                    s = Song(full)
+                    if self.skip_abnormal and not is_video(full):
+                        try:
+                            from . import tags
+                            s.duration = float(tags.read_duration(full) or 0.0)
+                        except Exception:
+                            pass
+                    if self._drop_by_duration(s):
+                        continue
                 songs.append((s.title or name, full, False, s))
         return dirs + songs
 
@@ -218,7 +291,7 @@ class Library:
                     if not name.startswith(".") and name.lower() not in config.SKIP_DIR_NAMES:
                         if self._dir_has_music(full, depth + 1):
                             return True
-                elif is_audio(full):
+                elif is_audio(full, self.with_video):
                     return True
         except Exception:
             pass

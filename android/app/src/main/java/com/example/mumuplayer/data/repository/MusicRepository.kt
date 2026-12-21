@@ -20,6 +20,7 @@ class MusicRepository(
     }
 
     private val songCache = SongCache(scanner.context)
+    private val stateManager = PlayerStateManager(scanner.context)
 
     private val _songs = MutableStateFlow<List<Song>>(emptyList())
     val songs: StateFlow<List<Song>> = _songs.asStateFlow()
@@ -65,7 +66,7 @@ class MusicRepository(
                 if (safUris.isNotEmpty()) {
                     LogManager.i(TAG, "refreshMusic: SAF 扫描 ${safSongs.size} 首")
                 }
-                val result = scanner.scanAllMusic()
+                val result = scanner.scanAllMusic(includeVideo = stateManager.isScanVideo())
                 (safSongs + result).distinctBy { it.filePath }
             }
             fullScanCache = songs
@@ -78,10 +79,18 @@ class MusicRepository(
             } else {
                 fullScanCache!!
             }
-            _songs.value = filtered
+            // 「跳过异常时长歌曲」开启时：异常时长的文件不入库(<15s 或 >12min,与 H700/MIYOO 同一判据)
+            val kept = if (stateManager.isSkipShortLongSongs()) {
+                filtered.filter { s ->
+                    if (s.isVideo) return@filter false
+                    val d = s.duration
+                    !(d > 0 && (d < 15_000L || d > 720_000L))
+                }
+            } else filtered
+            _songs.value = kept
             hasLoaded = true
-            LogManager.i(TAG, "refreshMusic: 扫描完成, ${fullScanCache!!.size}→${filtered.size} 首 (路径: ${lastManualPaths.size}), 耗时 ${elapsed}ms")
-            songCache.save(filtered)
+            LogManager.i(TAG, "refreshMusic: 扫描完成, ${fullScanCache!!.size}→${filtered.size}→${kept.size} 首 (路径: ${lastManualPaths.size}), 耗时 ${elapsed}ms")
+            songCache.save(kept)
             LogManager.d(TAG, "refreshMusic: 缓存已保存")
         } catch (e: Exception) {
             LogManager.e(TAG, "refreshMusic: 扫描异常: ${e::class.simpleName}: ${e.message}")
@@ -105,7 +114,7 @@ class MusicRepository(
             // SAF 扫描和全量扫描均在 IO 线程执行，避免阻塞主线程导致 ANR
             val songs = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val safSongs = scanner.scanWithSafUris(safUris)
-                val allSongs = scanner.scanAllMusic()
+                val allSongs = scanner.scanAllMusic(includeVideo = stateManager.isScanVideo())
                 (safSongs + allSongs).distinctBy { it.filePath }
             }
             fullScanCache = songs
@@ -156,10 +165,18 @@ class MusicRepository(
         } else {
             emptyList()
         }
-        _songs.value = filtered
+        // 与 refreshMusic 同口径：开了“跳过异常时长”就把它们挡在库外
+        val kept = if (stateManager.isSkipShortLongSongs()) {
+            filtered.filter { s ->
+                if (s.isVideo) return@filter false
+                val d = s.duration
+                !(d > 0 && (d < 15_000L || d > 720_000L))
+            }
+        } else filtered
+        _songs.value = kept
         hasLoaded = true
-        songCache.save(filtered)
-        LogManager.i(TAG, "applyPathFilter: ${allSongs.size} → ${filtered.size} 首 (路径: ${paths.size})")
+        songCache.save(kept)
+        LogManager.i(TAG, "applyPathFilter: ${allSongs.size} → ${filtered.size} → ${kept.size} 首 (路径: ${paths.size})")
     }
 
     fun forceRefresh() {

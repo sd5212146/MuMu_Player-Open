@@ -187,29 +187,36 @@ fun SettingsScreen(
     var showLanguagePage by remember { mutableStateOf(false) }
     var showSkipSmallFolderPage by remember { mutableStateOf(false) }
     var showSleepTimerPage by remember { mutableStateOf(false) }
+    // 根页 6 项分组：null=根页；ui/audio/func/media/data=对应分组页（与 H700/MIYOO 同一分组逻辑）
+    var settingsGroup by remember { mutableStateOf<String?>(null) }
     val mainScrollState = rememberScrollState()
     var refreshToggle by remember { mutableStateOf(false) }
 
-    // 系统返回手势：在二级页面时返回设置首页，在设置首页时跳转播放页
-    val isInSubPage = showThemePage || showCustomThemePage || showGuidePage || showAboutPage ||
+    // 系统返回手势：二级页→回到所在分组/设置首页，设置首页→跳转播放页
+    val hasDetailPage = showThemePage || showCustomThemePage || showGuidePage || showAboutPage ||
             showLyricsPage || showLyricsCoverPage || showNasPage || showRatioPage ||
             showBatchCoverPage || showManualScanPage || showAlbumArtPage || showLyricsFontSizePage || showLanguagePage || showSkipSmallFolderPage || showSleepTimerPage
+    val isInSubPage = hasDetailPage || settingsGroup != null
     BackHandler(enabled = isInSubPage) {
-        showThemePage = false
-        showCustomThemePage = false
-        showGuidePage = false
-        showAboutPage = false
-        showLyricsPage = false
-        showLyricsCoverPage = false
-        showNasPage = false
-        showRatioPage = false
-        showBatchCoverPage = false
-        showManualScanPage = false
-        showAlbumArtPage = false
-        showLyricsFontSizePage = false
-        showLanguagePage = false
-        showSkipSmallFolderPage = false
-        showSleepTimerPage = false
+        if (hasDetailPage) {
+            showThemePage = false
+            showCustomThemePage = false
+            showGuidePage = false
+            showAboutPage = false
+            showLyricsPage = false
+            showLyricsCoverPage = false
+            showNasPage = false
+            showRatioPage = false
+            showBatchCoverPage = false
+            showManualScanPage = false
+            showAlbumArtPage = false
+            showLyricsFontSizePage = false
+            showLanguagePage = false
+            showSkipSmallFolderPage = false
+            showSleepTimerPage = false
+        } else {
+            settingsGroup = null
+        }
     }
     BackHandler(enabled = !isInSubPage) {
         onBackToNowPlaying()
@@ -237,22 +244,27 @@ fun SettingsScreen(
                 showLanguagePage = showLanguagePage,
                 showSkipSmallFolderPage = showSkipSmallFolderPage,
                 showSleepTimerPage = showSleepTimerPage,
+                settingsGroup = settingsGroup,
                 onBack = {
-                    showThemePage = false
-                    showCustomThemePage = false
-                    showGuidePage = false
-                    showAboutPage = false
-                    showLyricsPage = false
-                    showLyricsCoverPage = false
-                    showNasPage = false
-                    showRatioPage = false
-                    showBatchCoverPage = false
-                    showManualScanPage = false
-                    showAlbumArtPage = false
-                    showLyricsFontSizePage = false
-                    showLanguagePage = false
-                    showSkipSmallFolderPage = false
-                    showSleepTimerPage = false
+                    if (hasDetailPage) {
+                        showThemePage = false
+                        showCustomThemePage = false
+                        showGuidePage = false
+                        showAboutPage = false
+                        showLyricsPage = false
+                        showLyricsCoverPage = false
+                        showNasPage = false
+                        showRatioPage = false
+                        showBatchCoverPage = false
+                        showManualScanPage = false
+                        showAlbumArtPage = false
+                        showLyricsFontSizePage = false
+                        showLanguagePage = false
+                        showSkipSmallFolderPage = false
+                        showSleepTimerPage = false
+                    } else {
+                        settingsGroup = null
+                    }
                 }
             )
         },
@@ -276,6 +288,8 @@ fun SettingsScreen(
             showLanguagePage = showLanguagePage,
             showSkipSmallFolderPage = showSkipSmallFolderPage,
             showSleepTimerPage = showSleepTimerPage,
+            settingsGroup = settingsGroup,
+            onSelectGroup = { settingsGroup = it },
             mainScrollState = mainScrollState,
             songs = songs,
             isScanning = isScanning,
@@ -324,6 +338,7 @@ private fun SettingsTopAppBar(
     showLanguagePage: Boolean,
     showSkipSmallFolderPage: Boolean,
     showSleepTimerPage: Boolean,
+    settingsGroup: String?,
     onBack: () -> Unit
 ) {
     val strings = currentAppStrings()
@@ -347,12 +362,17 @@ private fun SettingsTopAppBar(
                     showLanguagePage -> strings.language
                     showSkipSmallFolderPage -> strings.skipFewSongs
                     showSleepTimerPage -> strings.sleepTimer
+                    settingsGroup == "ui" -> strings.uiSettings
+                    settingsGroup == "audio" -> strings.audioSettings
+                    settingsGroup == "func" -> strings.functionSettings
+                    settingsGroup == "media" -> strings.lyricsAndCover
+                    settingsGroup == "data" -> strings.dataAndAbout
                     else -> strings.settings
                 }
             )
         },
         navigationIcon = {
-            if (showThemePage || showCustomThemePage || showGuidePage || showAboutPage || showLyricsPage || showLyricsCoverPage || showNasPage || showRatioPage || showBatchCoverPage || showManualScanPage || showAlbumArtPage || showLyricsFontSizePage || showLanguagePage || showSkipSmallFolderPage || showSleepTimerPage) {
+            if (showThemePage || showCustomThemePage || showGuidePage || showAboutPage || showLyricsPage || showLyricsCoverPage || showNasPage || showRatioPage || showBatchCoverPage || showManualScanPage || showAlbumArtPage || showLyricsFontSizePage || showLanguagePage || showSkipSmallFolderPage || showSleepTimerPage || settingsGroup != null) {
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -387,6 +407,8 @@ private fun SettingsPageContent(
     showLanguagePage: Boolean,
     showSkipSmallFolderPage: Boolean,
     showSleepTimerPage: Boolean,
+    settingsGroup: String?,
+    onSelectGroup: (String?) -> Unit,
     mainScrollState: androidx.compose.foundation.ScrollState,
     currentThemeId: String,
     songs: List<Song>,
@@ -432,6 +454,7 @@ private fun SettingsPageContent(
         showLanguagePage -> "language"
         showSkipSmallFolderPage -> "skip_small_folder"
         showSleepTimerPage -> "sleep_timer"
+        settingsGroup != null -> "group_$settingsGroup"
         else -> "main"
     }
     AnimatedContent(
@@ -464,6 +487,33 @@ private fun SettingsPageContent(
             showLanguagePage -> LanguagePage(padding = padding, context = context)
             showSkipSmallFolderPage -> SkipSmallFolderPage(padding = padding, context = context, libraryViewModel = libraryViewModel)
             showSleepTimerPage -> SleepTimerPage(padding = padding, playerViewModel = playerViewModel)
+            settingsGroup != null -> SettingsGroupPage(
+                group = settingsGroup,
+                padding = padding,
+                songs = songs,
+                isScanning = isScanning,
+                currentThemeId = currentThemeId,
+                enabledSources = enabledSources,
+                audioSessionId = audioSessionId,
+                context = context,
+                scope = scope,
+                playerViewModel = playerViewModel,
+                libraryViewModel = libraryViewModel,
+                onShowNasPage = onShowNasPage,
+                onShowThemePage = onShowThemePage,
+                onShowGuidePage = onShowGuidePage,
+                onShowAboutPage = onShowAboutPage,
+                onShowLyricsPage = onShowLyricsPage,
+                onShowLyricsCoverPage = onShowLyricsCoverPage,
+                onShowRatioPage = onShowRatioPage,
+                onShowBatchCoverPage = onShowBatchCoverPage,
+                onShowManualScanPage = onShowManualScanPage,
+                onShowAlbumArtPage = onShowAlbumArtPage,
+                onShowLyricsFontSizePage = onShowLyricsFontSizePage,
+                onShowLanguagePage = onShowLanguagePage,
+                onShowSkipSmallFolderPage = onShowSkipSmallFolderPage,
+                onShowSleepTimerPage = onShowSleepTimerPage
+            )
             else -> MainSettingsPage(
                 padding = padding,
                 mainScrollState = mainScrollState,
@@ -489,7 +539,8 @@ private fun SettingsPageContent(
                 onShowLyricsFontSizePage = onShowLyricsFontSizePage,
                 onShowLanguagePage = onShowLanguagePage,
                 onShowSkipSmallFolderPage = onShowSkipSmallFolderPage,
-                onShowSleepTimerPage = onShowSleepTimerPage
+                onShowSleepTimerPage = onShowSleepTimerPage,
+                onSelectGroup = onSelectGroup
             )
         }
     }
@@ -571,6 +622,8 @@ private fun BatchCoverPage(
                                     checkedCount = index + 1
                                     lastUiUpdate = now
                                 }
+                                // 视频一律不联网（「听视频」）
+                                if (song.isVideo) continue
                                 // 跳过异常时长歌曲（<15s 或 >12min）
                                 if (skipShortLong && song.duration > 0 && (song.duration < 15_000L || song.duration > 720_000L)) {
                                     continue
@@ -1410,6 +1463,22 @@ private fun GuidePage(padding: PaddingValues, context: android.content.Context) 
     }
 }
 
+/** 版本变化说明（关于页展示，最新在前）—— 口径与 H700/MIYOO 的 Updata.txt 一致 */
+private val CHANGELOG: List<Pair<String, List<String>>> = listOf(
+    "v1.0.12" to listOf(
+        "新增「扫描视频文件(听视频)」：mp4/mkv 等视频也能入库，只放声音；视频一律不联网取歌词/封面",
+        "「跳过异常时长歌曲」改为异常时长（<15s 或 >12min）不入库也不联网，与扫描视频互斥",
+        "无封面唱片占位图三端统一（黑胶 · 同心环深红）",
+        "切歌封面动画：旧封面淡出 + 新封面按方向滑入（600ms）",
+        "设置页重排为 6 项分组，末项为「退出程序」",
+        "版本号与 H700 / MIYOO 统一为 1.0.12"
+    ),
+    "v1.2.66" to listOf(
+        "包名改为 com.example.mumuplayer，应用改名 MuMu Player",
+        "许可证对齐 GPL-3.0"
+    )
+)
+
 @Composable
 private fun AboutPage(padding: PaddingValues, context: android.content.Context) {
     val strings = currentAppStrings()
@@ -1433,6 +1502,25 @@ private fun AboutPage(padding: PaddingValues, context: android.content.Context) 
                 Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(0.7f))
             }
             Spacer(Modifier.height(8.dp))
+        }
+        Spacer(Modifier.height(24.dp))
+        // 版本变化说明（与 H700/MIYOO 的 Updata.txt 同一口径，最新在前）
+        Text(strings.versionHistory, style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(8.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant).padding(12.dp)
+        ) {
+            CHANGELOG.forEachIndexed { idx, (ver, items) ->
+                if (idx > 0) Spacer(Modifier.height(10.dp))
+                Text(ver, style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                items.forEach { line ->
+                    Text("· $line", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
         // 鸣谢
@@ -1646,6 +1734,96 @@ private fun MusicSettingsSection(
         }
         Text(strings.manage, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
     }
+
+    // 「扫描视频文件 / 跳过异常时长」放在数据设置里(用户要求,与库扫描相关)
+    Spacer(Modifier.height(8.dp))
+    val stateManager = remember { com.example.mumuplayer.data.repository.PlayerStateManager(context) }
+    var scanVideo by remember { mutableStateOf(stateManager.isScanVideo()) }
+    var skipShortLongSongs by remember { mutableStateOf(stateManager.isSkipShortLongSongs()) }
+    SettingsToggleRow(
+        icon = Icons.Default.PlayArrow,
+        title = strings.scanVideoTitle,
+        subtitle = strings.scanVideoDesc,
+        isChecked = scanVideo,
+        onCheckedChange = { checked ->
+            scanVideo = checked
+            stateManager.setScanVideo(checked)
+            // 两个开关互斥：开「扫描视频」自动关「跳过异常时长」（视频普遍长于 12min）
+            if (checked) {
+                skipShortLongSongs = false
+                stateManager.setSkipShortLongSongs(false)
+            }
+            libraryViewModel.refreshMusic()
+        }
+    )
+    Spacer(Modifier.height(8.dp))
+    SettingsToggleRow(
+        icon = Icons.Default.Timer,
+        title = strings.skipAbnormalDuration,
+        subtitle = strings.skipAbnormalDurationDesc,
+        isChecked = skipShortLongSongs,
+        onCheckedChange = { checked ->
+            skipShortLongSongs = checked
+            stateManager.setSkipShortLongSongs(checked)
+            if (checked) {
+                scanVideo = false
+                stateManager.setScanVideo(false)
+            }
+            libraryViewModel.refreshMusic()
+        }
+    )
+}
+
+// ====== 音效设置子项（从功能设置里拆出来，与 H700/MIYOO 的 6 项分组对齐）======
+@Composable
+private fun AudioSettingsSection(
+    context: android.content.Context,
+    audioSessionId: Int
+) {
+    val strings = currentAppStrings()
+    SettingsGroupHeader(icon = Icons.Default.Equalizer, title = strings.audioSettings)
+
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        .clickable {
+            LogManager.d(SETTINGS_TAG, "点击: 打开系统均衡器")
+            openSystemEqualizer(context, audioSessionId)
+        }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Equalizer, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(strings.openSystemEqualizer, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(strings.openSystemEqualizerDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// ====== 清空缓存（数据与关于）======
+@Composable
+private fun CacheClearSection(context: android.content.Context, scope: CoroutineScope) {
+    val strings = currentAppStrings()
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+        .clickable {
+            LogManager.d(SETTINGS_TAG, "点击: 清空缓存")
+            scope.launch(Dispatchers.IO) {
+                try {
+                    context.cacheDir.listFiles()?.forEach { file ->
+                        if (file.isDirectory) file.deleteRecursively()
+                        else file.delete()
+                    }
+                } catch (_: Exception) { }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(context, "缓存已清空", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Default.Delete, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(strings.clearCache, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+            Text(strings.clearCacheDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(strings.clear, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    }
 }
 
 // ====== 功能设置子项 ======
@@ -1836,43 +2014,6 @@ private fun FunctionSettingsSection(
     }
 
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-        .clickable {
-            LogManager.d(SETTINGS_TAG, "点击: 打开系统均衡器")
-            openSystemEqualizer(context, audioSessionId)
-        }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.Equalizer, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(strings.openSystemEqualizer, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            Text(strings.openSystemEqualizerDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-
-    Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
-        .clickable {
-            LogManager.d(SETTINGS_TAG, "点击: 清空缓存")
-            scope.launch(Dispatchers.IO) {
-                try {
-                    context.cacheDir.listFiles()?.forEach { file ->
-                        if (file.isDirectory) file.deleteRecursively()
-                        else file.delete()
-                    }
-                } catch (_: Exception) { }
-                withContext(Dispatchers.Main) {
-                    Toast.makeText(context, "缓存已清空", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.Delete, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(strings.clearCache, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-            Text(strings.clearCacheDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text(strings.clear, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-    }
 }
 
 // ====== 界面设置子项 ======
@@ -2004,6 +2145,7 @@ private fun UiSettingsSection(
 private fun LyricsCoverSection(
     context: android.content.Context,
     enabledSources: List<String>,
+    libraryViewModel: LibraryViewModel,
     onShowLyricsPage: () -> Unit,
     onShowAlbumArtPage: () -> Unit,
     onShowLyricsCoverPage: () -> Unit,
@@ -2086,18 +2228,6 @@ private fun LyricsCoverSection(
         }
         Text(strings.set, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
     }
-
-    Spacer(Modifier.height(8.dp))
-
-    val stateManager = remember { com.example.mumuplayer.data.repository.PlayerStateManager(context) }
-    var skipShortLongSongs by remember { mutableStateOf(stateManager.isSkipShortLongSongs()) }
-    SettingsToggleRow(
-        icon = Icons.Default.Timer,
-        title = strings.skipAbnormalDuration,
-        subtitle = strings.skipAbnormalDurationDesc,
-        isChecked = skipShortLongSongs,
-        onCheckedChange = { skipShortLongSongs = it; stateManager.setSkipShortLongSongs(it) }
-    )
 }
 
 // ====== 关于子项 ======
@@ -2417,57 +2547,130 @@ private fun MainSettingsPage(
     onShowLyricsFontSizePage: () -> Unit,
     onShowLanguagePage: () -> Unit,
     onShowSkipSmallFolderPage: () -> Unit,
+    onShowSleepTimerPage: () -> Unit,
+    onSelectGroup: (String?) -> Unit
+) {
+    val strings = currentAppStrings()
+    Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(mainScrollState).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        // 根页只放 6 项分组（2026-12-21 与 H700/MIYOO 统一）；点进去才是具体选项
+        SettingGroupRow(Icons.Default.Palette, strings.uiSettings) { onSelectGroup("ui") }
+        SettingGroupRow(Icons.Default.Equalizer, strings.audioSettings) { onSelectGroup("audio") }
+        SettingGroupRow(Icons.Default.Settings, strings.functionSettings) { onSelectGroup("func") }
+        SettingGroupRow(Icons.Default.Subtitles, strings.lyricsAndCover) { onSelectGroup("media") }
+        SettingGroupRow(Icons.Default.Info, strings.dataAndAbout) { onSelectGroup("data") }
+        // 末项：退出程序（与 H700/MIYOO 一致，直接执行不走二级页）
+        SettingGroupRow(Icons.Default.Close, strings.exitApp,
+            tint = MaterialTheme.colorScheme.error) {
+            LogManager.i(SETTINGS_TAG, "点击: 退出程序")
+            try {
+                context.stopService(android.content.Intent(context,
+                    com.example.mumuplayer.player.MusicService::class.java))
+            } catch (_: Exception) { }
+            (context as? android.app.Activity)?.finishAffinity()
+        }
+    }
+}
+
+/** 设置根页的分组入口行（图标 + 标题 + 右箭头） */
+@Composable
+private fun SettingGroupRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .heightIn(min = 68.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, Modifier.size(26.dp), tint = tint)
+        Spacer(Modifier.width(14.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Text("\u203a", style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** 分组页：点根页 6 项之一进来，里面就是原来的各个 Section */
+@Composable
+private fun SettingsGroupPage(
+    group: String,
+    padding: PaddingValues,
+    songs: List<Song>,
+    isScanning: Boolean,
+    currentThemeId: String,
+    enabledSources: List<String>,
+    audioSessionId: Int,
+    context: android.content.Context,
+    scope: CoroutineScope,
+    playerViewModel: PlayerViewModel,
+    libraryViewModel: LibraryViewModel,
+    onShowNasPage: () -> Unit,
+    onShowThemePage: () -> Unit,
+    onShowGuidePage: () -> Unit,
+    onShowAboutPage: () -> Unit,
+    onShowLyricsPage: () -> Unit,
+    onShowLyricsCoverPage: () -> Unit,
+    onShowRatioPage: () -> Unit,
+    onShowBatchCoverPage: () -> Unit,
+    onShowManualScanPage: () -> Unit,
+    onShowAlbumArtPage: () -> Unit,
+    onShowLyricsFontSizePage: () -> Unit,
+    onShowLanguagePage: () -> Unit,
+    onShowSkipSmallFolderPage: () -> Unit,
     onShowSleepTimerPage: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(mainScrollState).padding(horizontal = 16.dp)) {
-
-        // ===== 界面设置 =====
-        UiSettingsSection(
-            currentThemeId = currentThemeId,
-            context = context,
-            playerViewModel = playerViewModel,
-            onShowThemePage = onShowThemePage,
-            onShowRatioPage = onShowRatioPage,
-            onShowLanguagePage = onShowLanguagePage
-        )
-
-        // ===== 功能设置 =====
-        FunctionSettingsSection(
-            audioSessionId = audioSessionId,
-            context = context,
-            scope = scope,
-            playerViewModel = playerViewModel,
-            onShowSleepTimerPage = onShowSleepTimerPage
-        )
-
-        // ===== 扫描设置 =====
-        MusicSettingsSection(
-            songs = songs,
-            isScanning = isScanning,
-            context = context,
-            scope = scope,
-            libraryViewModel = libraryViewModel,
-            onShowNasPage = onShowNasPage,
-            onShowManualScanPage = onShowManualScanPage,
-            onShowSkipSmallFolderPage = onShowSkipSmallFolderPage
-        )
-
-        // ===== 歌词与封面 =====
-        LyricsCoverSection(
-            context = context,
-            enabledSources = enabledSources,
-            onShowLyricsPage = onShowLyricsPage,
-            onShowAlbumArtPage = onShowAlbumArtPage,
-            onShowLyricsCoverPage = onShowLyricsCoverPage,
-            onShowBatchCoverPage = onShowBatchCoverPage,
-            onShowLyricsFontSizePage = onShowLyricsFontSizePage
-        )
-
-        // ===== 关于 =====
-        AboutSection(
-            onShowGuidePage = onShowGuidePage,
-            onShowAboutPage = onShowAboutPage
-        )
+    Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        when (group) {
+            "ui" -> UiSettingsSection(
+                currentThemeId = currentThemeId,
+                context = context,
+                playerViewModel = playerViewModel,
+                onShowThemePage = onShowThemePage,
+                onShowRatioPage = onShowRatioPage,
+                onShowLanguagePage = onShowLanguagePage
+            )
+            "audio" -> AudioSettingsSection(context = context, audioSessionId = audioSessionId)
+            "func" -> FunctionSettingsSection(
+                audioSessionId = audioSessionId,
+                context = context,
+                scope = scope,
+                playerViewModel = playerViewModel,
+                onShowSleepTimerPage = onShowSleepTimerPage
+            )
+            "media" -> LyricsCoverSection(
+                context = context,
+                enabledSources = enabledSources,
+                libraryViewModel = libraryViewModel,
+                onShowLyricsPage = onShowLyricsPage,
+                onShowAlbumArtPage = onShowAlbumArtPage,
+                onShowLyricsCoverPage = onShowLyricsCoverPage,
+                onShowBatchCoverPage = onShowBatchCoverPage,
+                onShowLyricsFontSizePage = onShowLyricsFontSizePage
+            )
+            "data" -> {
+                MusicSettingsSection(
+                    songs = songs,
+                    isScanning = isScanning,
+                    context = context,
+                    scope = scope,
+                    libraryViewModel = libraryViewModel,
+                    onShowNasPage = onShowNasPage,
+                    onShowManualScanPage = onShowManualScanPage,
+                    onShowSkipSmallFolderPage = onShowSkipSmallFolderPage
+                )
+                Spacer(Modifier.height(14.dp))
+                CacheClearSection(context = context, scope = scope)
+                Spacer(Modifier.height(14.dp))
+                AboutSection(onShowGuidePage = onShowGuidePage, onShowAboutPage = onShowAboutPage)
+            }
+        }
     }
 }
 

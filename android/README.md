@@ -1,6 +1,6 @@
 # MuMu Player - Android 音乐播放器 / Android Music Player
 
-![Version](https://img.shields.io/badge/version-1.2.66-blue)
+![Version](https://img.shields.io/badge/version-1.0.12-blue)
 ![Platform](https://img.shields.io/badge/platform-Android%209%2B-brightgreen)
 
 <p align="center">

@@ -141,6 +141,12 @@ data class AppStrings(
     val lyricsFontSizeDesc: String get() = map["lyricsFontSizeDesc"]!!
     val skipAbnormalDuration: String get() = map["skipAbnormalDuration"]!!
     val skipAbnormalDurationDesc: String get() = map["skipAbnormalDurationDesc"]!!
+    val scanVideoTitle: String get() = map["scanVideoTitle"]!!
+    val scanVideoDesc: String get() = map["scanVideoDesc"]!!
+    val versionHistory: String get() = map["versionHistory"]!!
+    val audioSettings: String get() = map["audioSettings"]!!
+    val dataAndAbout: String get() = map["dataAndAbout"]!!
+    val exitApp: String get() = map["exitApp"]!!
     // ===== 关于 =====
     val userGuideDesc: String get() = map["userGuideDesc"]!!
     val aboutApp: String get() = map["aboutApp"]!!
@@ -504,7 +510,13 @@ val zhStrings by lazy {
             put("batchFetchCoverDesc", "检查所有歌曲，为无封面歌曲逐个获取并写入")
             put("lyricsFontSizeDesc", "自定义歌词显示的大小")
             put("skipAbnormalDuration", "跳过异常时长歌曲")
-            put("skipAbnormalDurationDesc", "<15s 或 >12min 的歌曲不获取歌词和封面")
+            put("skipAbnormalDurationDesc", "<15s 或 >12min 不入库也不联网;开启会同时关闭扫描视频")
+            put("scanVideoTitle", "扫描视频文件(听视频)")
+            put("scanVideoDesc", "mp4/mkv 等也扫进来,只放声音且不联网找歌词封面;开启会同时关闭跳过异常时长")
+            put("versionHistory", "版本变化说明")
+            put("audioSettings", "音效设置")
+            put("dataAndAbout", "数据与关于")
+            put("exitApp", "退出程序")
             put("userGuideDesc", "查看软件功能及操作方法")
             put("aboutApp", "关于应用")
             put("aboutAppDesc", "版本信息、作者及版权")
@@ -897,7 +909,13 @@ val enStrings by lazy {
             put("batchFetchCoverDesc", "Scan all songs for coverless tracks, fetch covers from network and save")
             put("lyricsFontSizeDesc", "Customize lyrics display size")
             put("skipAbnormalDuration", "Skip abnormal duration songs")
-            put("skipAbnormalDurationDesc", "Songs <15s or >12min won't get lyrics or cover")
+            put("skipAbnormalDurationDesc", "Under 15s / over 12min: kept out of library, no online fetch; on also clears video scan")
+            put("scanVideoTitle", "Scan video files")
+            put("scanVideoDesc", "Add mp4/mkv as songs (audio only, never online); on also clears skip-abnormal")
+            put("versionHistory", "Version history")
+            put("audioSettings", "Audio settings")
+            put("dataAndAbout", "Data & About")
+            put("exitApp", "Exit app")
             put("userGuideDesc", "View features and usage instructions")
             put("aboutApp", "About App")
             put("aboutAppDesc", "Version info, author and credits")
@@ -1289,6 +1307,12 @@ val jaStrings by lazy {
             put("lyricsFontSizeDesc", "歌詞の表示サイズをカスタマイズ")
             put("skipAbnormalDuration", "異常な長さの曲をスキップ")
             put("skipAbnormalDurationDesc", "15秒未満または12分超の曲は歌詞とカバーを取得しません")
+            put("scanVideoTitle", "動画ファイルをスキャン(動画視聴)")
+            put("scanVideoDesc", "mp4/mkv も曲として取り込み、音声のみ再生・歌詞/カバーは取得しません。オンで異常長さスキップ解除")
+            put("versionHistory", "バージョン変更点")
+            put("audioSettings", "音效設定")
+            put("dataAndAbout", "データとアプリ情報")
+            put("exitApp", "アプリを終了")
             put("userGuideDesc", "機能と使い方を確認")
             put("aboutApp", "アプリについて")
             put("aboutAppDesc", "バージョン情報、作者、クレジット")
@@ -1680,6 +1704,12 @@ val zhTwStrings by lazy {
             put("lyricsFontSizeDesc", "自訂歌詞顯示的大小")
             put("skipAbnormalDuration", "跳過異常時長歌曲")
             put("skipAbnormalDurationDesc", "<15s 或 >12min 的歌曲不取得歌詞和封面")
+            put("scanVideoTitle", "掃描影片檔案(聽影片)")
+            put("scanVideoDesc", "mp4/mkv 等也掃進來，只放聲音且不連網找歌詞封面；開啟會同時關閉跳過異常時長")
+            put("versionHistory", "版本變化說明")
+            put("audioSettings", "音效設定")
+            put("dataAndAbout", "資料與關於")
+            put("exitApp", "退出程式")
             put("userGuideDesc", "檢視軟體功能及操作方法")
             put("aboutApp", "關於應用")
             put("aboutAppDesc", "版本資訊、作者及版權")
@@ -2066,6 +2096,12 @@ val koStrings by lazy {
             put("lyricsFontSizeDesc", "가사 표시 크기 사용자 지정")
             put("skipAbnormalDuration", "비정상 길이 곡 건너뛰기")
             put("skipAbnormalDurationDesc", "<15초 또는 >12분 곡은 가사/커버 미가져오기")
+            put("scanVideoTitle", "비디오 파일 스캔(듣기)")
+            put("scanVideoDesc", "mp4/mkv 등도 곡으로 스캔, 소리만 재생, 가사/커버 온라인 안 함. 켜면 비정상 길이 건너뛰기 해제")
+            put("versionHistory", "버전 변경 사항")
+            put("audioSettings", "음향 설정")
+            put("dataAndAbout", "데이터 및 정보")
+            put("exitApp", "앱 종료")
             put("userGuideDesc", "소프트웨어 기능 및 사용 방법 보기")
             put("aboutApp", "앱 정보")
             put("aboutAppDesc", "버전 정보, 저작권")

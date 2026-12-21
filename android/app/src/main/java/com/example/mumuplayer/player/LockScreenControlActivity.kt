@@ -74,6 +74,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -309,7 +313,9 @@ class LockScreenControlActivity : ComponentActivity() {
 @Composable
 private fun LockScreenControlUI(onDismiss: () -> Unit = {}) {
     val context = LocalContext.current
-    val player = remember { PlayerController.getInstance(context) }
+    // 播放器实例可能被服务空闲释放后重建:remember 住旧实例会让锁屏一直读到
+    // 过期的 isPlaying(用户报的“点了播放三角不消失、切歌后唱片也不转”)。
+    val player = PlayerController.getInstance(context)
 
     // 从主题仓库获取当前主题，同步锁屏颜色与设置页一致
     val themeRepository = remember { ThemeRepository(context) }
@@ -403,12 +409,24 @@ private fun LockScreenControlUI(onDismiss: () -> Unit = {}) {
     // 每 500ms 刷新播放状态，同时尝试解析封面
     // 暂停时改成 3 秒间隔，减少不必要的 CPU 唤醒
     LaunchedEffect(Unit) {
+        var miss = 0
         while (true) {
             // 检测播放器是否已被服务空闲释放（暂停 30s 后），若是则退出锁屏
             if (!PlayerController.hasPlayer()) {
-                (context as? LockScreenControlActivity)?.finish()
-                return@LaunchedEffect
+                // ⚠ 不能直接 return:轮询一停,UI 就永远停在最后一次读到的状态上
+                // (表现为暂停后再点播放三角不消失、唱片不再转)。先等重建,连空
+                // 续 6 次(约 3s)才真的退出。
+                miss++
+                if (miss >= 6) {
+                    (context as? LockScreenControlActivity)?.finish()
+                    return@LaunchedEffect
+                }
+                delay(500L)
+                continue
             }
+            miss = 0
+            // 每轮重新取单例:协程捕获的是外层 val,不重新取会一直用旧实例
+            val player = PlayerController.getInstance(context)
 
             val currentPlaying = player.isPlaying
             // 检测歌曲变化，保存旧封面供切歌动画使用
@@ -453,7 +471,7 @@ private fun LockScreenControlUI(onDismiss: () -> Unit = {}) {
                 }
             }
 
-            delay(if (currentPlaying) 500L else 3000L)
+            delay(if (currentPlaying) 500L else 1200L)
         }
     }
 
@@ -475,13 +493,23 @@ private fun LockScreenControlUI(onDismiss: () -> Unit = {}) {
             // 优先使用 widget 歌词缓存（秒出），无则清空
             lyricsResult = preloadedWidgetLyrics ?: LyricsResult(emptyList(), "")
 
+            // 视频一律不联网(「听视频」):扫描时视频曲目的 artist 固定写「视频」。
+            // ⚠ 不能直接 return —— 那样会把伴生 .lrc / 内嵌歌词一起挡掉,
+            // 锁屏就再也不显示歌词了(上一版就是这么坏的)。只断网络来源。
+            val isVideo = artist == "视频" || title.contains(".mp4") || title.contains(".mkv")
+
             // 异步加载：缓存 + 网络（在 IO 线程执行，避免阻塞 UI）
+            // ⚠ 这里绝对不碰 player:ExoPlayer 只能主线程访问,在 IO 协程里读
+            // currentMediaItem 会直接 IllegalStateException(“锁屏屡次停止运行”的根因)。
+            // 视频只是不联网(sourceOrder 传空),不再去读伴生 .lrc。
             scope.launch(Dispatchers.IO) {
                 val cached = lyricsCache.get(cacheKey)
                 if (cached != null) {
                     lyricsResult = cached
                 } else {
-                    val sourceOrder = sourceOrderManager.getEnabledSources()
+                    // emptyList() 让 fetchLyrics 的 orderedSources 为空 → 不访问任何在线源;
+                    // 传 null 反而会回退到“全部来源”,那样还是会联网。
+                    val sourceOrder = if (isVideo) emptyList() else sourceOrderManager.getEnabledSources()
                     val fetched = lyricsFetcher.fetchLyrics(
                         title = title,
                         artist = artist,
@@ -647,9 +675,10 @@ private fun LockScreenControlUI(onDismiss: () -> Unit = {}) {
                                 contentScale = ContentScale.Crop
                             )
                         } else {
-                            val diskPainter: Painter = painterResource(id = R.drawable.disk)
+                            // 锁屏按用户要求回到最初:无封面就给一张静态唱片图。
+                            // (三层动画图在锁屏页反复触发崩溃,锁屏不值得这么画)
                             Image(
-                                painter = diskPainter,
+                                painter = painterResource(id = R.drawable.disk),
                                 contentDescription = null,
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -677,9 +706,8 @@ private fun LockScreenControlUI(onDismiss: () -> Unit = {}) {
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        val diskPainter: Painter = painterResource(id = R.drawable.disk)
                         Image(
-                            painter = diskPainter,
+                            painter = painterResource(id = R.drawable.disk),
                             contentDescription = null,
                             modifier = Modifier
                                 .fillMaxSize()
@@ -744,7 +772,13 @@ private fun LockScreenControlUI(onDismiss: () -> Unit = {}) {
                 .align(Alignment.Center)
                 .fillMaxHeight(0.35f)
                 .fillMaxWidth(0.3f)
-                .clickable { if (player.isPlaying) player.pause() else player.play() },
+                .clickable {
+                    val p = PlayerController.getInstance(context)
+                    if (p.isPlaying) p.pause() else p.play()
+                    // 立即同步一次:暂停态轮询间隔是 3s,不等的话点了播放后
+                    // 三角图标会“赖着不走”,看起来就像卡住了。
+                    isPlaying = p.isPlaying
+                },
             contentAlignment = Alignment.Center
         ) {
             if (!isPlaying) {
@@ -761,7 +795,10 @@ private fun LockScreenControlUI(onDismiss: () -> Unit = {}) {
                 .align(Alignment.CenterEnd)
                 .padding(end = 24.dp)
                 .size(64.dp)
-                .clickable { player.seekToNextMediaItem() },
+                .clickable {
+                    player.seekToNextMediaItem()
+                    isPlaying = PlayerController.getInstance(context).isPlaying
+                },
             contentAlignment = Alignment.Center
         ) {
             Icon(

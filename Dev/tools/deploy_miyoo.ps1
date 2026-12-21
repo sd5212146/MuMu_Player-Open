@@ -1,4 +1,4 @@
-# 把 miyoo\ 推到 MIYOO 设备 /mnt/sdcard/App/MuMuPlayer/
+﻿# 把 miyoo\ 推到 MIYOO 设备 /mnt/sdcard/App/MuMuPlayer/
 # 用法: .\deploy_miyoo.ps1 [-Device 序列号]
 param(
     [string]$Device = "7ba545be793bd641",
@@ -14,6 +14,10 @@ if (-not $Src) {
 if (-not (Test-Path "$Src\core\config.py")) { throw "source not found: $Src" }
 $version = (Select-String -Path "$Src\core\config.py" -Pattern '^VERSION = "([^"]+)"').Matches[0].Groups[1].Value
 Write-Host "=== deploy MIYOO v$version -> ${Dst} ==="
+# adb 把“N files pushed / 速度”这类摘要写到 **stderr**,PowerShell 在 Stop 模式下
+# 会把第一个 push 就当成异常终止脚本(表现为 ExitCode=1 但只推了 core)。
+# 真失败靠下面的 $LASTEXITCODE 与末尾版本号比对判,所以这里改成 Continue。
+$ErrorActionPreference = "Continue"
 
 # 逐 top-level 项推。坑 1:`adb push <本地目录> <远端目录>/` 推的是**内容**而不是
 # 目录本身(会把 core/*.py 平铺到 App 根),所以目标要写成 $Dst/<名字>。

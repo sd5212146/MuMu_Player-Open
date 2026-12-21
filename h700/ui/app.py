@@ -140,6 +140,9 @@ OPT_ROW_H = 52
 GROUP_ROW_H = 50      # 分组主页行高(要能让 6 个分组一屏装完)
 
 LYRIC_SIZES = [18, 21, 24, 28, 34]
+# 播放页右侧歌词区顶部要让给歌名 + 歌手两行的高度(两行中心在 +15 / +43,
+# 下缘约 +51)。纯文本歌词是从区顶逐行往下铺的,不留这截就会和标题叠在一起。
+LYRIC_HEAD = 56
 # 切歌后推迟多久才做联网获取封面/歌词与元数据回填(避开起播瞬间的 CPU 尖峰)
 KICK_DELAY = 3.0
 # 播放停滞看门狗的判定窗口。设备实测“PCM 已停但 pause=False”那种假死
@@ -151,6 +154,32 @@ FADE_IN = 0.35
 LYRIC_SIZE_NAMES = ["小", "默认", "大", "特大", "超大"]
 SPEEDS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
 SPEED_NAMES = ["%.2gx" % s for s in SPEEDS]
+# 无封面唱片图:盘直径占图边长的比例(gen_vinyl.py 里 R = S*0.462)
+VINYL_FILL = 0.924
+# 切歌封面动画时长(秒,安卓端是 tween(600))
+# 掌机一帧要 30ms,0.6s 只能画 13 帧看着很卡,缩到 0.45s
+SLIDE_S = 0.45
+# 唱臂超采样倍数:斜线直接画在帧上锯齿很明显
+ARM_SS = 3
+# 唱臂图层的角度缓存量化步长(度)。唱臂整首歌才扫 20°,每帧重建要 20ms+。
+ARM_STEP = 2.0
+# 黑胶转速与旋转量化步长(度)。实测定过:240px 图 rotate 一次要 ~27ms(bicubic),
+# 步长太小会把 CPU 吃光,太大就是一顿一顿 —— 4°/45°·s⁻¹ 约等于每秒 11 次更新。
+VINYL_SPEED = 45.0
+VINYL_STEP = 3.0
+# 唱机面板上的归一化布局(必须与 Dev/tools/gen_deck.py 里的常量一致)
+DECK_DISK_C = (0.500, 0.500)   # 转盘中心(居中,偏心看着不正)
+DECK_DISK_R = 0.420            # 唱片半径
+DECK_PIVOT = (0.900, 0.130)    # 唱臂枢轴(往角上让开,不压盘边)
+DECK_ARM = 0.460               # 臂长(与枢轴配合把扫角拉到 ~28°)
+DECK_RHO = (0.95, 0.36)        # 针尖落点半径范围(内端贴标签外缘,扫角 ~31.5°)
+DECK_LIFT = 20.0               # 暂停时唱臂抬起角度
+# 唱针严格按进度走(20 分钟的歌就 20 分钟走完),不做封顶。
+# 长按左/键连续快进快退:起手延迟与连发间隔(秒)。单按一下动一下根点太慢。
+SEEK_HOLD_DELAY = 0.45
+SEEK_REPEAT = 0.18
+# 全屏播放多久无操作后收起所有控件(秒)
+CHROME_HIDE = 3.5
 # 音乐库排序方式(X 键循环切换)
 SORT_KEYS = ["title", "artist", "album", "file", "duration"]
 SORT_NAMES = ["曲名", "艺术家", "专辑", "文件名", "时长"]
@@ -246,6 +275,17 @@ def tname(t):
     return t["name"]
 
 
+VOL_MAX = 130       # mpv 侧能给的上限(>100 是增益),不是给用户看的数字
+
+
+def vol_percent(v):
+    """把底层音量映射成给用户看的 0-100。
+    用户只关心“现在多大一格”:最小 0 = 静音,最大一律显示 100,
+    中间那几档本来听不出差别 —— 底下是 mpv 的 0-130 不必暴露出来
+    (MIYOO 那边同理,它底下是 ALSA 0-95)。"""
+    return max(0, min(100, int(round(v * 100.0 / VOL_MAX))))
+
+
 class App:
     def __init__(self, use_player=True):
         self.ui = graphic.get_ui()
@@ -331,6 +371,14 @@ class App:
         self._fade_t = 0.0
         self._vol_t = 0.0            # 音量看门狗上次核对时刻
         self.cover_angle = 0
+        self._slide_t = 0.0          # 切歌封面动画起始时刻(0 = 无动画)
+        self._slide_dir = 1          # 1=下一曲(从右滑入) -1=上一曲(从左滑入)
+        self._slide_old = None       # 动画期间的旧封面
+        self._slide_go = 0           # 下次 _play_current 是否播动画(0 不播 / ±1 方向)
+        self._arm_lift = 0.0         # 唱臂抬起程度:0=落在盘上 1=抬起(暂停时)
+        self._rep_t = {}             # 长按左/键连续调进度:上次触发的时刻
+        self._chrome_t = 0.0         # 全屏:最后一次按键时刻(控件自动收起用)
+        self._chrome_hidden = False  # 全屏:控件是否已收起
         self.sim_pos = 0.0
         self.status_msg = ""
         self.status_until = 0.0
@@ -411,6 +459,13 @@ class App:
         self.playlist.mode = self._saved_state.get("mode", lib.NORMAL)
         self.settings.setdefault("speed_idx", 2)
         self.settings.setdefault("hints", False)
+        # 扫描视频与跳过异常时长互斥(旧版 settings.json 里可能两个都 true):
+        # 冲突时保留“扫描视频”,这是用户要的默认行为(能扫到 mp4 来听)。
+        self.settings.setdefault("scan_video", True)
+        self.settings.setdefault("skip_abnormal", False)
+        if self.settings["scan_video"] and self.settings["skip_abnormal"]:
+            self.settings["skip_abnormal"] = False
+            logger.log("旧设置冲突:扫描视频与跳过异常时长同开 → 保留扫描视频")
         # 均衡器:默认关,增益全 0,预设下标 0 = “关闭”。
         self.settings.setdefault("eq_enabled", False)
         self.settings.setdefault("eq_preset_idx", 0)
@@ -484,6 +539,7 @@ class App:
         else:
             self.playlist.items = [song]
             self.playlist.index = 0
+        self._slide_go = 1
         self._play_current()
 
     def _play_current(self, play=True):
@@ -503,9 +559,23 @@ class App:
         logger.log("play: %s | %s | idx=%d/%d 起播位置 %.1fs" % (
             cur.title, cur.path, self.playlist.index + 1,
             len(self.playlist.items), start))
+        # 切歌封面动画(对齐安卓 600ms):旧图淡出 + 新图按方向滑入。
+        # _slide_go 由 next/prev/点歌 置位;唤醒重载、断点恢复不置位→不播。
+        if self._slide_go:
+            self._slide_old = self.song_cover
+            self._slide_dir = 1 if self._slide_go > 0 else -1
+            self._slide_t = time.time()
+            self._slide_go = 0
+        else:
+            self._slide_t = 0.0
+            self._slide_old = None
         self.song_cover = cvr.load_local(cur.path)
         self.song_lyrics = lyr.load_local(cur.path)
-        self.lyric_state = "found" if self.song_lyrics else "idle"
+        # 占位句(“此歌曲为没有填词的纯音乐”)不算命中:回到 idle 显示“暂无歌词”。
+        # 但 song_lyrics 仍是个真对象(`__bool__` 看 lines),`_kick_online` 就
+        # 不会每听一次纯音乐又重新联网一次。
+        self.lyric_state = "found" if (self.song_lyrics and
+                                       self.song_lyrics.usable()) else "idle"
         self._lyric_retry = False
         self._last_meta_path = cur.path
         self._loaded_at = time.time()
@@ -556,6 +626,46 @@ class App:
         if self.player and self.player.alive():
             self.player.set_speed(SPEEDS[self.settings.get("speed_idx", 2)])
 
+    def _scan_video_on(self):
+        """是否把视频文件也扫进曲库(听视频)。与“跳过异常时长”互斥,见 _apply_row。"""
+        return bool(self.settings.get("scan_video", True))
+
+    def _dur_abnormal(self, dur):
+        """开了“跳过异常时长”且该时长落在区间外。
+        时长未知(0)时不跳 —— 不然刚起播拿不到 duration 会把正常歌也拦下。
+        批量获取走 core/batch.py,判据与这里同一个(config.ABNORMAL_*)。"""
+        if not self._skip_abnormal_on():
+            return False
+        d = float(dur or 0)
+        return bool(d) and (d < config.ABNORMAL_MIN or d > config.ABNORMAL_MAX)
+
+    def _no_online(self, cur):
+        """该不该完全不联网取歌词/封面。返回原因文字(空串 = 可以联网):
+        视频文件一律不联网 —— 文件名多是动漫/影片标题,拿它去搜纯属白跑流量;
+        异常时长要看“跳过异常时长歌曲”开关。批量获取走 core/batch.py 同一规则。"""
+        if not cur:
+            return "无当前曲目"
+        if lib.is_video(cur.path):
+            return "视频文件"
+        if self._dur_abnormal(cur.duration):
+            return "异常时长 %ds" % int(cur.duration or 0)
+        return ""
+
+    def _scan_now(self, target=None):
+        """按当前设置做一次扫描:先同步两个开关,再扫。"""
+        return self._sync_scan_flags(target).scan()
+
+    def _skip_abnormal_on(self):
+        """异常时长的文件不入库也不联网(<15s 或 >12min)。"""
+        return bool(self.settings.get("skip_abnormal", False))
+
+    def _sync_scan_flags(self, target=None):
+        """把两个扫描开关写进 Library 实例(scan / list_dir 共用)。"""
+        obj = target or self.library
+        obj.with_video = self._scan_video_on()
+        obj.skip_abnormal = self._skip_abnormal_on()
+        return obj
+
     def _kick_online(self):
         cur = self.playlist.current()
         if not cur:
@@ -578,6 +688,11 @@ class App:
                 self.library.update_meta(cur)
             except Exception:
                 pass
+        why = self._no_online(cur)
+        if why:
+            # 以前只有批量获取会看这些条件,播放时照旧联网 —— 就是“不生效”的真相
+            logger.log("%s → 跳过在线获取 %s" % (why, cur.title))
+            return
         if self.song_cover is None and self.settings.get("online_cover", True):
             cvr.fetch_online(cur.path, cur.title, cur.artist, cur.album,
                              cb=lambda img: self._on_cover(img, cur.path),
@@ -587,11 +702,16 @@ class App:
 
     def _fetch_lyrics(self, cur, reason=""):
         """发起一次后台歌词获取,并记录状态供界面提示。"""
+        why = self._no_online(cur)
+        if why:
+            self.lyric_state = "none"
+            logger.log("跳过歌词获取(%s) %s" % (why, cur.title))
+            return
         self.lyric_state = "pending"
         self._lyric_t = time.time()
         logger.log("获取歌词(%s) %s / %s" % (reason, cur.title, cur.artist or "-"))
         lyr.fetch_online(cur.path, cur.title, cur.artist, cur.album,
-                         cur.duration, cb=self._on_lyrics,
+                         cur.duration, cb=lambda ly: self._on_lyrics(ly, cur.path),
                          settings=self.settings)
 
     def _on_cover(self, img, path):
@@ -599,11 +719,21 @@ class App:
         if img and cur and cur.path == path:
             self.song_cover = img
 
-    def _on_lyrics(self, ly):
+    def _on_lyrics(self, ly, path=None):
+        """后台回调。结果必须还是当前这一首才认 —— 上一首的请求可能晚到
+        (纯音乐没有本地歌词,必定发请求),不校验就会把上一首的词挂在当前
+        歌上,实拍就是「切到纯音乐还在唱上一首的词」。和 _on_cover 同一判据。"""
+        cur = self.playlist.current()
+        if path and (not cur or cur.path != path):
+            logger.log("丢弃过期歌词结果: %s" % os.path.basename(path))
+            return
         if ly and ly.lines:
             self.song_lyrics = ly
-            self.lyric_state = "found"
-            logger.log("歌词命中: %s(%d 行)" % (getattr(ly, "query", ""), len(ly.lines)))
+            self.lyric_state = "found" if ly.usable() else "idle"
+            if ly.usable():
+                logger.log("歌词命中: %s(%d 行)" % (getattr(ly, "query", ""), len(ly.lines)))
+            else:
+                logger.log("歌词是纯音乐占位句,按无歌词显示: %s" % getattr(ly, "query", ""))
         else:
             self.lyric_state = "none"
             logger.log("歌词未命中")
@@ -630,6 +760,7 @@ class App:
             self._seek(0)
             return
         if self.playlist.next(wrap=not auto):
+            self._slide_go = 1
             self._play_current()
         else:
             self._toast("已到列表末尾")
@@ -654,6 +785,7 @@ class App:
                     self._seek(0)
                     return
         if self.playlist.prev():
+            self._slide_go = -1
             self._play_current()
 
     def _ltrig(self, name):
@@ -731,7 +863,9 @@ class App:
                 self._toast("音量归零已暂停", 1.2)
                 self._save_settings()      # 归零暂停这条路也要落盘
                 return
-        self._toast("音量 %d%%" % v, 1.2)
+        # 显示的是归一化后的 0-100(坑:拼好串再丢给 tr() 就永远查不到
+        # 英文表里的 `音量 %d%%` key,所以用 tr(fmt, arg))
+        self._toast(tr("音量 %d%%", vol_percent(v)), 1.2)
         self._save_settings()
 
     def cycle_mode(self):
@@ -950,7 +1084,7 @@ class App:
         self.screen = ""
         if not self.library.loaded:
             self._toast("扫描音乐中…", 6)
-            self.library.scan()
+            self._scan_now()
         self._last_scan = time.time()
         logger.log("曲库就绪:%d 首 / %d 个文件夹" % (
             len(self.library.songs), len(self.library.folders)))
@@ -970,6 +1104,7 @@ class App:
         self._boot_t = boot
         while True:
             now = time.time()
+            frame_t0 = now
             dt = now - last
             last = now
             self._tick(dt)
@@ -1038,7 +1173,13 @@ class App:
                     logger.error("重启失败", e)
                     self._should_exit = True
                 break
-            time.sleep(0.12 if self.settings.get("low_perf", False) else 0.05)
+            # 帧预算:播放页渲染本身就要 50ms 上下,以前是“渲染完再固定 sleep 50ms”,
+            # 帧周期变成 102ms → 实际只有 ~10fps,切歌动画与唱片旋转看着就是一顿一顿。
+            # 改成“目标周期 - 本帧已耗时”,帧率贴着设备能力跑。
+            budget = 0.12 if self.settings.get("low_perf", False) else 0.038
+            left = budget - (time.time() - frame_t0)
+            if left > 0:
+                time.sleep(left)
         self._cleanup()
 
     _should_exit = False
@@ -1087,6 +1228,23 @@ class App:
         items = [self.library.get(s.path) or s for s in self.playlist.items]
         self.playlist.items = items
 
+    def _repeat_seek(self, now):
+        """长按左/右键连续快进快退。input.py 只在内核 repeat(value=2) 上发一次
+        按下事件,`*_HOLD` 也只发一次 → 20 分钟的歌得按一百多下。
+        只在播放页生效:音乐库的左右键是翻页,不能抢。"""
+        inp = self.input
+        if not inp or self.page != PAGE_PLAYER or self.screen:
+            return
+        for name, delta in (("LEFT", -10.0), ("RIGHT", 10.0)):
+            if not inp.is_down(name):
+                continue
+            t0 = inp.down_at.get(name)
+            if t0 is None or now - t0 < SEEK_HOLD_DELAY:
+                continue
+            if now - self._rep_t.get(name, 0.0) >= SEEK_REPEAT:
+                self._rep_t[name] = now
+                self.seek_rel(delta)
+
     def _tick(self, dt):
         now = time.time()
         # 睡眠定时器
@@ -1095,6 +1253,11 @@ class App:
             logger.log("睡眠定时到,退出")
             self._should_exit = True
         self._watch_power(now)
+        self._repeat_seek(now)
+        # 全屏无操作几秒后收起所有控件(纯看封面/歌词)
+        if self.screen == SCREEN_FULL and not self._chrome_hidden \
+                and now - self._chrome_t > CHROME_HIDE:
+            self._chrome_hidden = True
         if self.player and self.player.alive():
             # 一次 IPC 往返取齐 time-pos/duration/pause/idle-active,比四个
             # 单独查询便宜,且能区分"查询超时"与"真的停在 0"。
@@ -1123,7 +1286,14 @@ class App:
                         self.next_track(auto=True)
                 else:
                     self.player.pending_events = []
-                self.cover_angle = (self.cover_angle + dt * 30) % 360
+                self.cover_angle = (self.cover_angle + dt * VINYL_SPEED) % 360
+            # 唱臂抬起/放下:播放=放下(0) 暂停=抬起(1),约 0.25s 过渡
+            _tgt = 1.0 if paused else 0.0
+            _stp = dt * 4.0
+            if self._arm_lift < _tgt:
+                self._arm_lift = min(_tgt, self._arm_lift + _stp)
+            elif self._arm_lift > _tgt:
+                self._arm_lift = max(_tgt, self._arm_lift - _stp)
             self._watch_stall(st, paused, now)
         self._watch_audio_ready(now)
         # 起播淡入:音量从 0 爬回目标值
@@ -1160,6 +1330,7 @@ class App:
         if (cur and self.lyric_state == "none" and not self._lyric_retry
                 and cur.duration and cur.duration > 1.0
                 and self.settings.get("online_lyrics", True)
+                and not self._no_online(cur)
                 and not self.settings.get("low_perf", False)):
             self._lyric_retry = True
             self._fetch_lyrics(cur, "时长已知 %ds" % int(cur.duration))
@@ -1337,7 +1508,7 @@ class App:
         def worker():
             try:
                 new = lib.Library()
-                new.scan()
+                self._scan_now(new)
                 self.library = new          # 整体替换,引用赋值是原子的
                 self._relink_playlist()
                 logger.log("后台扫描完成:%d 首 / %d 个文件夹" % (
@@ -1441,6 +1612,13 @@ class App:
             self.change_volume(-5)
         if self.screen == SCREEN_SPLASH:
             return
+        # 全屏沉浸模式:控件收起后,任意按键只负责把它们唤回来,不执行功能。
+        # 有按键就把计时归零,否则几秒后又会收起。
+        if self.screen == SCREEN_FULL and events:
+            self._chrome_t = time.time()
+            if self._chrome_hidden:
+                self._chrome_hidden = False
+                return
         # 音乐库搜索是模态全屏:进入后所有按键交给搜索处理(音量键已在上面处理)
         if self.searching:
             self._handle_search(events)
@@ -1484,6 +1662,10 @@ class App:
             elif self.playlist.current():
                 self.page = PAGE_PLAYER
                 self.screen = SCREEN_FULL
+                # 全屏默认就带歌词层(以前进来只有封面,要再按 MENU 才有词)
+                self.full_lyrics = True
+                self._chrome_t = time.time()
+                self._chrome_hidden = False
                 logger.log("SELECT -> 全屏")
             rest.remove("SELECT")
         if "L1" in rest:
@@ -2431,7 +2613,7 @@ class App:
             self._toast("已停止批量获取", 1.5)
             return
         if not self.library.loaded:
-            self.library.scan()
+            self._scan_now()
         started = self.batch.start(self.library.songs, kind, self.settings)
         if started:
             self._toast("开始批量获取%s,待处理 %d 首" % (
@@ -2449,6 +2631,13 @@ class App:
             except OSError:
                 continue
         return " · ".join(tr(label) for label in found) or tr("未发现存储")
+
+    def _scan_summary(self):
+        """重新扫描那一行的副标题:入库数量 + 被异常时长挡掉了多少。"""
+        txt = tr("共 %d 首歌曲", len(self.library.songs))
+        if getattr(self.library, "filtered", 0):
+            txt += tr(" · 已挡掉 %d 项异常时长") % self.library.filtered
+        return txt
 
     def _settings_rows(self):
         """当前分组的设置项列表(设置页第 2 层用)。"""
@@ -2576,15 +2765,20 @@ class App:
              "rows": [
                 {"kind": "action", "key": "rescan", "icon": "refresh",
                  "label": tr("重新扫描歌曲"),
-                 "sub": tr("共 %d 首歌曲", len(self.library.songs)), "right": tr("扫描")},
+                 "sub": self._scan_summary(), "right": tr("扫描")},
                 {"kind": "toggle", "key": "auto_scan", "icon": "folder",
                  "label": "进入音乐库时自动扫描", "sub": "打开音乐库时检查并扫描新歌曲",
                  "default": True},
                 {"kind": "cycle", "key": "min_songs_idx", "icon": "folder",
                  "label": "跳过歌曲过少的目录", "opts": MIN_SONGS_NAMES},
-                {"kind": "toggle", "key": "skip_abnormal", "icon": "note",
-                 "label": "跳过异常时长歌曲", "sub": "<15s 或 >12min 不在线获取",
+                {"kind": "toggle", "key": "scan_video", "icon": "play",
+                 "label": "扫描视频文件(听视频)",
+                 "sub": "mp4/mkv 等也扫进来,只放声音且不联网找歌词封面;开启会同时关闭跳过异常时长",
                  "default": True},
+                {"kind": "toggle", "key": "skip_abnormal", "icon": "note",
+                 "label": "跳过异常时长歌曲",
+                 "sub": "<15s 或 >12min 不入库也不联网;开启会同时关闭扫描视频",
+                 "default": False},
                 {"kind": "info", "icon": "folder", "label": "扫描位置",
                  "sub": self._roots_text()},
              ]},
@@ -2619,7 +2813,7 @@ class App:
                  "default": False},
                 {"kind": "action", "key": "batch_lyrics", "icon": "note",
                  "label": "批量获取歌词",
-                 "sub": bt or "为无歌词歌曲逐个联网获取",
+                 "sub": bt or "为无歌词歌曲逐个联网获取(视频除外)",
                  "right": "停止" if self.batch.running else "开始"},
              ]},
     
@@ -2635,7 +2829,7 @@ class App:
                            ("src_deezer", "Deezer(掌机实测超时,建议关)", False)]},
                 {"kind": "action", "key": "batch_cover", "icon": "image",
                  "label": "批量获取封面",
-                 "sub": bt or "检查所有歌曲,为无封面歌曲逐个获取并写入",
+                 "sub": bt or "检查所有歌曲,为无封面歌曲逐个获取并写入(视频除外)",
                  "right": "停止" if self.batch.running else "开始"},
              ]},
     
@@ -2670,12 +2864,15 @@ class App:
                                  tr("在线封面") + on("online_cover", True))
         scan["key"] = "data"
         scan["label"] = "数据与关于"
+        scan["icon"] = "info"          # 与安卓分组图标对齐
         scan["rows"] = (scan["rows"]
-                        + pick(about, ("clear_cache", "guide", "about"))
-                        + moved)
+                        + pick(about, ("clear_cache",))
+                        + moved
+                        + pick(about, ("guide", "about")))   # 关于/说明永远放在该组最后
         scan["sub"] = self._sum(tr("%d 首") % len(self.library.songs),
                                "v%s" % config.VERSION)
         exit_row = pick(about, ("exit",))[0]
+        exit_row["icon"] = "exit"      # 门框+箭头,不再复用返回箭头
         exit_row["rows"] = []          # 渲染/自检会直接取 groups[i]["rows"]
         return [by["ui"], by["audio"], by["func"], lyric, scan, exit_row]
     
@@ -2799,6 +2996,23 @@ class App:
         elif key == "exit":
             self._should_exit = True
     
+    # 两个开关互斥:视频普遍长于 12min,开着“跳过异常时长”就会把视频排除在
+    # 在线获取之外;用户要的是“能扫到视频来听”,所以只允许留一个。
+    SCAN_LINK_OTHER = {"scan_video": "skip_abnormal", "skip_abnormal": "scan_video"}
+    SCAN_LINK_LABEL = {"scan_video": "扫描视频文件", "skip_abnormal": "跳过异常时长歌曲"}
+
+    def _link_scan_flags(self, key):
+        other = self.SCAN_LINK_OTHER[key]
+        if self.settings.get(key):
+            self.settings[other] = False
+            logger.log("联动关闭 %s(%s 开启)" % (other, key))
+            self._toast(tr("已同时关闭:%s") % tr(self.SCAN_LINK_LABEL[other]), 2.5)
+        else:
+            self._toast(tr("重新扫描中…"), 2.5)
+        # 扫描范围变了:先同步开关(list_dir 浏览立即跟上),再后台重扫整个曲库
+        self._sync_scan_flags()
+        self._scan_async()
+
     def _apply_row(self, r):
         """A 键:开关翻转/cycle 与 flags 进候选页/动作执行。"""
         kind = r["kind"]
@@ -2814,6 +3028,8 @@ class App:
                 self._restart = True
             elif key == "eq_enabled":
                 self._apply_eq()
+            elif key in ("scan_video", "skip_abnormal"):
+                self._link_scan_flags(key)
             self._save_settings()
         elif kind in ("cycle", "flags"):
             self.set_level = 2
@@ -3191,6 +3407,9 @@ class App:
             except Exception as e:
                 logger.error("缩略图解码失败", e)
                 img = None
+            if img is None:
+                # 无封面统一用唱机图(与安卓 drawable/disk.png 同一张,三端一致)
+                img = self._deck_full_img(size)
             with self._thumb_lock:
                 if len(self._thumb_cache) > 400:
                     self._thumb_cache.clear()
@@ -3209,6 +3428,8 @@ class App:
                 img = src.convert("RGB").resize((size, size), Image.LANCZOS) if src else None
             except Exception:
                 img = None
+            if img is None:
+                img = self._deck_full_img(size)
             self._thumb_cache[key] = img
             return img
         with self._thumb_lock:
@@ -3283,10 +3504,11 @@ class App:
         pad = 14
         cb = [pad, top + max(0, (ch - cs) // 2), pad + cs, top + max(0, (ch - cs) // 2) + cs]
         ui.rect_r(cb, 12, fill=ui.tint(ui.highlight, 0.15))
-        if self.song_cover:
-            ui.paste_cover(self.song_cover, cb, rounded=12)
-        else:
-            self._draw_vinyl((cb[0] + cb[2]) // 2, (cb[1] + cb[3]) // 2, int(cs * 0.44))
+        if not self._draw_slide(cb, 12):
+            if self.song_cover:
+                ui.paste_cover(self.song_cover, cb, rounded=12)
+            else:
+                self._draw_deck(cb)
         tx = pad + cs + 12
         tw = w - pad - tx
         # 歌名行与封面顶部对齐(中心下移半个字高)
@@ -3302,6 +3524,9 @@ class App:
         dur = self._duration() or cur.duration
         ratio = (pos / dur) if dur else 0
         self._thin_slider(pad, slider_y, w - pad, ratio)
+        # 唱臂只配黑胶:有封面(照片/专辑图)时不叠唱针;针尖随进度外圈→标签外,暂停抬起
+        if not self.song_cover:
+            self._draw_tonearm(cb, pos, dur)
         ui.text((pad, ty), fmt_time(pos), size=13, color=ui.tint(ui.fg, 0.5), anchor="lm")
         if not self.settings.get("simplified", False):
             ui.text_centered(w // 2, ty, "%d/%d" % (self.playlist.index + 1,
@@ -3370,11 +3595,27 @@ class App:
         return {lib.NORMAL: "order", lib.REPEAT_FOLDER: "repeat",
                 lib.REPEAT_ONE: "repeat_one", lib.SHUFFLE: "shuffle"}[self.playlist.mode]
 
+    def _video_note(self):
+        """当前曲目是不是视频(视频一律不联网,歌词区要说明原因)。"""
+        cur = self.playlist.current()
+        return bool(cur and lib.is_video(cur.path))
+
     def _render_lyrics(self, x, y, wmax, hmax):
         ui = self.ui
         offset = OFFSETS[self.settings.get("lyric_offset_idx", 3)]
         size = LYRIC_SIZES[self.settings.get("lyric_size", 1)]
-        if not self.song_lyrics or not self.song_lyrics.lines:
+        # 居中行不得进入标题带(屏幕矮、cs 变小时 y+hmax//2 会顶到歌名/歌手两行)
+        cy = y + max(LYRIC_HEAD + size // 2, hmax // 2)
+        if not self.song_lyrics or not self.song_lyrics.usable():
+            if self._video_note():
+                # 分两行画 —— 单行在窄屏上会被 clip 成省略号
+                ui.text_centered(x + wmax // 2, cy - 15, tr("当前是视频文件"),
+                                 size=20, color=ui.text_sub, max_width=wmax)
+                ui.text_centered(x + wmax // 2, cy + 15,
+                                 tr("不联网获取 歌词/封面 信息"),
+                                 size=18, color=ui.tint(ui.text_sub, 0.75),
+                                 max_width=wmax)
+                return
             if self.lyric_state == "pending":
                 msg = "正在获取歌词…"
             elif self.lyric_state == "none":
@@ -3383,26 +3624,29 @@ class App:
                 msg = "未开启在线歌词"
             else:
                 msg = "暂无歌词"
-            ui.text_centered(x + wmax // 2, y + hmax // 2, tr(msg),
+            ui.text_centered(x + wmax // 2, cy, tr(msg),
                              size=20, color=ui.text_sub, max_width=wmax)
             return
         pos = self._position()
         idx = self.song_lyrics.active_index(pos, offset)
         if self.song_lyrics.plain:
-            # 只有无时间轴的纯文本歌词才整段列出
+            # 只有无时间轴的纯文本歌词才整段列出。纯音乐命中到的往往就是
+            # 「此歌曲为没有填词的纯音乐」那一行,从区顶起画会直接压在歌名上
+            # (实拍坑),所以让开 LYRIC_HEAD 并按剩余高度限行数。
+            top = y + LYRIC_HEAD
+            step = size + 8
             lines = [t for _s, t in self.song_lyrics.lines]
-            for k, line in enumerate(lines[:max(1, hmax // (size + 8))]):
-                ui.text((x, y + k * (size + 8)), ui.clip(line, size, wmax),
+            for k, line in enumerate(lines[:max(1, (y + hmax - top) // step)]):
+                ui.text((x, top + k * step), ui.clip(line, size, wmax),
                         size=size, color=ui.text_sub, anchor="la")
             return
         if idx < 0:
             # 带时间轴但还没唱到第一句:仅居中暗显首句。
             # 之前这里落入"整段列出"分支,导致满屏歌词很乱。
-            ui.text_centered(x + wmax // 2, y + hmax // 2,
+            ui.text_centered(x + wmax // 2, cy,
                              self.song_lyrics.lines[0][1], size=size,
                              color=ui.tint(ui.fg, 0.28), max_width=wmax)
             return
-        cy = y + hmax // 2
         # 当前句用满色,上下句压到 30% 左右 —— 之前用 text_sub
         # 与当前句对比不够,一眼看不出在唱哪行
         ui.text_centered(x + wmax // 2, cy, self.song_lyrics.lines[idx][1],
@@ -3416,15 +3660,243 @@ class App:
                              self.song_lyrics.lines[idx + 1][1], size=size - 3,
                              color=ui.tint(ui.fg, 0.30), max_width=wmax)
 
-    def _draw_vinyl(self, cx, cy, r):
+    def _draw_slide(self, box, rounded=12):
+        """切歌封面动画(对齐安卓):旧图淡出 + 新图按方向滑入,SLIDE_S 秒。
+        返回 True 表示本帧已画完(调用方不要再画静态封面)。"""
         ui = self.ui
-        ui.circle(cx, cy, r, fill=ui.tint(ui.fg, 0.9), outline=ui.tint(ui.fg, 0.2))
-        for rr in range(20, r - 6, 12):
-            ui.circle(cx, cy, rr, outline=ui.tint(ui.fg, 0.12))
-        ui.circle(cx, cy, r // 3, fill=ui.accent)
-        a = math.radians(self.cover_angle)
-        ui.circle(cx + int((r - 14) * math.cos(a)), cy + int((r - 14) * math.sin(a)),
-                  4, fill=ui.highlight)
+        if not self._slide_t:
+            return False
+        k = (time.time() - self._slide_t) / SLIDE_S
+        if k >= 1.0:
+            self._slide_t = 0.0
+            self._slide_old = None
+            return False
+        x0, y0, x1, y1 = box
+        w, h = x1 - x0, y1 - y0
+        if w < 8 or h < 8:
+            return False
+        mask = ui._round_mask((w, h), rounded)
+        # 旧帧淡出 → 新帧按方向滑入(无封面时两者的“帧”就是旋转中的唱片图)
+        old_src = self._cover_frame(self._slide_old, w, h)
+        ui.active_image.paste(old_src, (x0, y0), mask.point(lambda v: int(v * (1.0 - k))))
+        new_src = self._cover_frame(self.song_cover, w, h)
+        dx = int(self._slide_dir * (1.0 - k) * w)
+        sx0, sx1 = max(0, -dx), min(w, w - dx)
+        if sx1 > sx0:
+            sub = new_src.crop((sx0, 0, sx1, h))
+            m = mask.crop((sx0 + dx, 0, sx1 + dx, h)).point(lambda v: int(v * k))
+            ui.active_image.paste(sub, (x0 + sx0 + dx, y0), m)
+        return True
+
+    def _draw_tonearm(self, box, pos_sec, dur_sec):
+        """唱臂叠在面板上:枢轴/臂长用面板归一化坐标(与 gen_deck.py 一致),
+        针尖随播放进度从外圈滑到标签外缘;self._arm_lift 0=落在盘上 1=抬起(暂停)。
+        图层按角度量化缓存,见 _arm_layer。"""
+        ui = self.ui
+        x0, y0, x1, y1 = box
+        W = x1 - x0
+        if W < 60:
+            return
+        cx = x0 + W * DECK_DISK_C[0]
+        cy = y0 + W * DECK_DISK_C[1]
+        rd = W * DECK_DISK_R
+        px = x0 + W * DECK_PIVOT[0]
+        py = y0 + W * DECK_PIVOT[1]
+        arm = W * DECK_ARM
+        lift = getattr(self, "_arm_lift", 0.0)
+        # 严格按进度:用户要求 20 分钟的歌必须 20 分钟走完,不封顶
+        k = max(0.0, min(1.0, (pos_sec or 0.0) / dur_sec)) if dur_sec and dur_sec > 0 else 0.0
+        rho = rd * (DECK_RHO[0] - (DECK_RHO[0] - DECK_RHO[1]) * k)
+        dx0, dy0 = px - cx, py - cy
+        dd = math.hypot(dx0, dy0)
+        a = (rho * rho + dd * dd - arm * arm) / (2.0 * dd)
+        h2 = rho * rho - a * a
+        h = math.sqrt(h2) if h2 > 0 else 0.0
+        ux0, uy0 = dx0 / dd, dy0 / dd
+        tx = cx + a * ux0 - h * uy0                   # 圆(转盘,rho)∩圆(枢轴,臂长)
+        ty = cy + a * uy0 + h * ux0
+        if lift > 0.0:
+            ang = math.radians(-DECK_LIFT * lift)     # 抬起:针头向盘外摆开
+            ca, sa = math.cos(ang), math.sin(ang)
+            ddx, ddy = tx - px, ty - py
+            tx = px + ddx * ca - ddy * sa
+            ty = py + ddx * sa + ddy * ca
+        # 用“臂的绝对角度”做缓存 key:同一角度必然同一图层,与 progress/lift 的组合无关。
+        # cProfile 实测每帧重建图层+超采样缩回要 23ms(占播放页渲染的 42%),
+        # 而唱臂整首歌才扫 20°,绝大多数帧应该吃缓存。
+        key = (W, int(round(math.degrees(math.atan2(ty - py, tx - px)) / ARM_STEP)))
+        cache = getattr(self, "_arm_cache", None)
+        if cache is None:
+            cache = self._arm_cache = {}
+        hit = cache.get(key)
+        if hit is None:
+            hit = self._arm_layer(px, py, tx, ty, rd)
+            if len(cache) > 12:                       # 切歌/seek 角度回头时清一轮
+                cache.clear()
+            cache[key] = hit
+        lay, ox, oy = hit
+        ui.active_image.paste(lay, (ox, oy), lay)
+
+    def _arm_layer(self, px, py, tx, ty, rd):
+        """画一张唱臂图层:先画到 ARM_SS 倍超采样再缩回,否则斜边全是锯齿。
+        返回 (图层, 左上角 x, 左上角 y)。"""
+        from PIL import ImageDraw
+        S = ARM_SS
+        pad = int(rd * 0.42)
+        bx0 = int(min(px, tx)) - pad
+        by0 = int(min(py, ty)) - pad
+        bx1 = int(max(px, tx)) + pad
+        by1 = int(max(py, ty)) + pad
+        lw, lh = max(1, bx1 - bx0), max(1, by1 - by0)
+        lay = Image.new("RGBA", (lw * S, lh * S), (0, 0, 0, 0))
+        dl = ImageDraw.Draw(lay)
+        ax, ay = (px - bx0) * S, (py - by0) * S
+        bx, by = (tx - bx0) * S, (ty - by0) * S
+        vx, vy = bx - ax, by - ay
+        ln = math.hypot(vx, vy) or 1.0
+        ux, uy = vx / ln, vy / ln
+        nx, ny = -uy, ux
+        tube, tube2 = (44, 46, 52), (92, 97, 107)
+        # 极淡的接触阴影(只给一点悬浮感,重了在小图上就脏)
+        dl.line([(ax, ay + rd * 0.016 * S), (bx, by + rd * 0.016 * S)], fill=(8, 6, 4, 70),
+                width=max(2, int(rd * 0.030 * S)))
+        # 管身:一条深色细管 + 一侧更细的亮边
+        dl.line([(ax, ay), (bx, by)], fill=tube, width=max(2, int(rd * 0.030 * S)))
+        dl.line([(ax + nx * rd * 0.006 * S, ay + ny * rd * 0.006 * S),
+                 (bx + nx * rd * 0.005 * S, by + ny * rd * 0.005 * S)],
+                fill=tube2, width=max(1, int(rd * 0.010 * S)))
+        # 唱头块 + 针尖亮点
+        hl, hw = rd * 0.10 * S, rd * 0.030 * S
+        sx, sy = bx - ux * hl, by - uy * hl
+        dl.polygon([(sx + nx * hw, sy + ny * hw), (bx + nx * hw * 0.8, by + ny * hw * 0.8),
+                    (bx - nx * hw * 0.8, by - ny * hw * 0.8), (sx - nx * hw, sy - ny * hw)],
+                   fill=(28, 29, 33))
+        tr = rd * 0.014 * S
+        dl.ellipse([bx - tr, by - tr, bx + tr, by + tr], fill=(186, 192, 202))
+        # 枢轴盖压在臂根上(与面板上那个小枢轴对齐)
+        cap = rd * 0.030 * S
+        dl.ellipse([ax - cap, ay - cap, ax + cap, ay + cap], fill=(46, 48, 54),
+                   outline=(150, 156, 166), width=max(2, int(rd * 0.007 * S)))
+        dl.ellipse([ax - cap * 0.3, ay - cap * 0.3, ax + cap * 0.3, ay + cap * 0.3],
+                   fill=(200, 206, 216))
+        rs = getattr(Image, "Resampling", Image).LANCZOS
+        lay = lay.resize((lw, lh), rs)
+        return lay, bx0, by0
+
+    def _deck_img(self, side):
+        """唱机面板 deck.png 按边长缓存(缺文件返回 None → 退回纯唱片)。"""
+        try:
+            cache = getattr(self, "_deck_cache", None)
+            if cache is None:
+                cache = self._deck_cache = {}
+            hit = cache.get(side)
+            if hit is not None:
+                return hit or None
+            if not os.path.isfile(config.DECK_FILE):
+                cache[side] = False
+                return None
+            im = Image.open(config.DECK_FILE).convert("RGBA")
+            rs = getattr(Image, "Resampling", Image).LANCZOS
+            im = im.resize((side, side), rs)
+            cache[side] = im
+            return im
+        except Exception:
+            return None
+
+    def _deck_full_img(self, size):
+        """列表缩略图用的静态唱机图(deck_full.png,面板+黑胶+唱臂,与安卓同源)。"""
+        try:
+            cache = getattr(self, "_deckfull_cache", None)
+            if cache is None:
+                cache = self._deckfull_cache = {}
+            hit = cache.get(size)
+            if hit is not None:
+                return hit or None
+            if not os.path.isfile(config.DECK_FULL_FILE):
+                cache[size] = False
+                return None
+            im = Image.open(config.DECK_FULL_FILE).convert("RGB")
+            rs = getattr(Image, "Resampling", Image).LANCZOS
+            im = im.resize((size, size), rs)
+            cache[size] = im
+            return im
+        except Exception:
+            return None
+
+    def _deck_frame(self, w, h):
+        """唱机一帧图(RGBA):木纹面板 + 旋转黑胶。切歌动画也用这个源。"""
+        fr = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        panel = self._deck_img(w)
+        if panel is None:
+            # 降级:没面板图就把唱片居中铺满(旧观感)
+            r = int(min(w, h) * 0.44)
+            vin = self._vinyl_img(max(8, int(round(r * 2 / VINYL_FILL))), self.cover_angle)
+            if vin is not None:
+                fr.paste(vin, ((w - vin.width) // 2, (h - vin.height) // 2), vin)
+            return fr
+        fr.paste(panel, (0, 0), panel)
+        rd = int(w * DECK_DISK_R)
+        vin = self._vinyl_img(rd * 2, self.cover_angle)
+        if vin is not None:
+            fr.paste(vin, (int(w * DECK_DISK_C[0]) - rd, int(h * DECK_DISK_C[1]) - rd), vin)
+        return fr
+
+    def _draw_deck(self, box):
+        """无封面时画整台唱机(唱臂由 _draw_tonearm 叠在最上层)。"""
+        x0, y0, x1, y1 = box
+        w, h = x1 - x0, y1 - y0
+        if w < 40 or h < 40:
+            return
+        fr = self._deck_frame(w, h)
+        self.ui.active_image.paste(fr, (x0, y0), fr)
+
+    def _cover_frame(self, cover, w, h):
+        """切歌动画用的一帧图(w×h):有封面裁封面;无封面用整台唱机。
+        无封面时也要走同一条渲染路径,否则动画结束瞬间会跳一下。"""
+        if cover is not None:
+            return self.ui.cover_fit(cover, w, h, 12)
+        fr = Image.new("RGB", (w, h), self.ui.tint(self.ui.highlight, 0.15))
+        deck = self._deck_frame(w, h)
+        fr.paste(deck, (0, 0), deck)
+        return fr
+
+    def _vinyl_img(self, side, angle=0.0):
+        """按目标边长取一份无封面唱片(disk.png,三端同一张)。
+        angle 以 6° 为步进量化后缓存(base + 当前旋转帧;每帧都 rotate 太贵,
+        但 6° 一换在黑胶转速下足够连贯)。缺文件/失败返 None → 退回旧手绘。"""
+        try:
+            from PIL import Image
+            cache = getattr(self, "_vinyl_cache", None)
+            if cache is None:
+                cache = self._vinyl_cache = {}
+            q = int(round((angle % 360) / VINYL_STEP)) % int(round(360 / VINYL_STEP))
+            ent = cache.get(side)
+            if ent is not None and ent[0] == q:
+                return ent[1]
+            base = ent[2] if ent is not None else None
+            if base is None:
+                if not os.path.isfile(config.DISK_FILE):
+                    cache[side] = (q, None, None)
+                    return None
+                base = Image.open(config.DISK_FILE).convert("RGBA")
+                # Pillow 9 没有 Image.Resampling,10+ 才有 —— 两边都兼容
+                rs = getattr(Image, "Resampling", Image).LANCZOS
+                base = base.resize((side, side), rs)
+            if q == 0:
+                img = base
+            else:
+                # 只转 RGB,圆周边缘沿用原 alpha:整张 RGBA 一起转会把透明/不透明
+                # 边界重新采样,缩到 200px 后就是一圈锯齿;而圆形轮廓旋转后不变。
+                rs2 = getattr(Image, "Resampling", Image).BILINEAR
+                mask = base.getchannel("A")
+                rgb = Image.new("RGB", base.size, (0, 0, 0))
+                rgb.paste(base, (0, 0), base)
+                rot = rgb.rotate(-q * VINYL_STEP, resample=rs2)
+                img = Image.merge("RGBA", (*rot.split(), mask))
+            cache[side] = (q, img, base)
+            return img
+        except Exception:
+            return None
 
     def render_full(self):
         """全屏播放(对齐原项目 FullScreenMode):
@@ -3438,18 +3910,52 @@ class App:
         bg = self.song_cover
         if self.full_lyrics:
             if bg is not None:
-                img = self._blurred(bg)
-                ui.paste_cover(img, [0, 0, w, h])
+                # 用户要求全屏不要模糊封面:直接铺原图,靠半透黑底保证歌词可读
+                ui.paste_cover(bg, [0, 0, w, h])
                 ui.overlay([0, 0, w, h], "#000000", 0.45)
             else:
-                ui.fill([0, 0, w, h], ui.tint(ui.highlight, 0.18))
+                # 无封面:以前是纯色平铺,很单调 → 改成深色垂直渐变 + 居中唱机。
+                # 渐变按尺寸缓存,不然每帧画 480 条线白扔几毫秒。
+                from PIL import ImageDraw as _ID
+                grad = getattr(self, "_full_grad", None)
+                if grad is None or grad.size != (w, h):
+                    grad = Image.new("RGB", (w, h))
+                    gd = _ID.Draw(grad)
+                    for yy in range(h):
+                        gd.line((0, yy, w, yy),
+                                ui._blend_hex("#26313f", "#0a0e14", yy / max(1, h - 1)))
+                    self._full_grad = grad
+                ui.active_image.paste(grad, (0, 0))
+                # 控件收起后整屏都是它的地盘 → 按屏高放大;
+                # 控件还在时仍要给歌名/进度条/按钮留位置,只能缩小上移。
+                if self._chrome_hidden:
+                    side = int(h * 0.94)
+                    cyc = h // 2
+                else:
+                    side = int(min(w, h) * 0.56)
+                    cyc = int(h * 0.355)
+                dbox = [(w - side) // 2, cyc - side // 2,
+                        (w + side) // 2, cyc + side // 2]
+                self._draw_deck(dbox)
+                _dur0 = self._duration() or (cur.duration or 0)
+                self._draw_tonearm(dbox, self._position(), _dur0)
+                ui.overlay([0, 0, w, h], "#000000", 0.22)
             self._render_full_lyrics(40, 40, w - 80, h - 190)
         else:
             if bg is not None:
                 ui.paste_cover(bg, [0, 0, w, h])
             else:
                 ui.fill([0, 0, w, h], "#000000")
-                self._draw_vinyl(w // 2, h // 2 - 30, min(w, h) // 2 - 90)
+                side = min(w, h) - 150
+                dbox = [(w - side) // 2, (h - side) // 2 - 40,
+                        (w + side) // 2, (h + side) // 2 - 40]
+                self._draw_deck(dbox)
+                _cd = self.playlist.current()
+                _dur = self._duration() or (_cd.duration if _cd else 0)
+                self._draw_tonearm(dbox, self._position(), _dur)
+        # 沉浸模式:控件已收起,只留封面/歌词层
+        if self._chrome_hidden:
+            return
         # 底部遮罩:保证按钮在任何封面上都看得清
         ui.overlay([0, h - 176, w, h], "#000000", 0.38)
         ui.overlay([0, h - 132, w, h], "#000000", 0.50)
@@ -3505,13 +4011,36 @@ class App:
         """歌词层:当前行居中放大,上下各给几行。"""
         ui = self.ui
         offset = OFFSETS[self.settings.get("lyric_offset_idx", 3)]
-        if not self.song_lyrics or not self.song_lyrics.lines:
-            ui.text_centered(x + wmax // 2, y + hmax // 2, tr("暂无歌词"),
-                             size=24, color="#dddddd", max_width=wmax)
+        if not self.song_lyrics or not self.song_lyrics.usable():
+            # 全屏不再显示「当前是视频文件 / 不联网获取…」那两行(用户要求):
+            # 无封面时这里要被唱机大图占满,叠文字很难看。播放页右侧仍保留该提示。
+            if self._chrome_hidden:
+                ui.text_centered(x + wmax // 2, ui.screen_height - 60, tr("暂无歌词"),
+                                 size=20, color="#9aa3b2", max_width=wmax)
+            else:
+                ui.text_centered(x + wmax // 2, y + hmax // 2, tr("暂无歌词"),
+                                 size=24, color="#dddddd", max_width=wmax)
             return
         pos = self._position()
         idx = self.song_lyrics.active_index(pos, offset)
         cx = x + wmax // 2
+        if self._chrome_hidden or self.song_cover is None:
+            # 沉浸模式(控件已收起)或无封面全屏:底部只留当前句 + 下一句,
+            # 不加粗、字号收小。无封面时走这套是为了不压在居中唱机上。
+            # 位置按屏底算,不跟着 hmax 走(原本底部 190px 是留给控件的)。
+            # 控件还在时(只可能是无封面那种)贴屏底会撞上进度条、按钮和歌名行,
+            # 改放到顶部状态行下方。
+            cur_y = (ui.screen_height - 74) if self._chrome_hidden else 64
+            if idx < 0:
+                ui.text_centered(cx, cur_y, self.song_lyrics.lines[0][1],
+                                 size=22, color="#e8e8e8", max_width=wmax)
+                return
+            ui.text_centered(cx, cur_y, self.song_lyrics.lines[idx][1],
+                             size=22, color="#ffffff", max_width=wmax)
+            if idx + 1 < len(self.song_lyrics.lines):
+                ui.text_centered(cx, cur_y + 32, self.song_lyrics.lines[idx + 1][1],
+                                 size=18, color="#9aa3b2", max_width=wmax)
+            return
         if idx < 0:
             # 还没唱到第一句:只暗显首句,不整段铺列
             ui.text_centered(cx, y + hmax // 2, self.song_lyrics.lines[0][1],
@@ -3563,17 +4092,20 @@ class App:
     def _group_card(self, x, y, w, g, selected):
         ui = self.ui
         hh = GROUP_ROW_H
-        bg = ui.button if not selected else ui.tint(ui.highlight, 0.30)
-        ui.rect_r([x, y, x + w, y + hh], 12, fill=bg)
+        bg = ui.button if not selected else ui.tint(ui.highlight, 0.20)
+        ui.rect_r([x, y, x + w, y + hh], 14, fill=bg)
         if selected:
-            ui.rect_r([x, y, x + w, y + hh], 12, outline=ui.highlight, width=2)
+            # 选中态:细描边 + 左侧高亮竖条(整块反白看上去像选中了一个矩形,
+            # 不像安卓的卡片;靠边条指示当前项更接近 Material)
+            ui.rect_r([x, y, x + w, y + hh], 14, outline=ui.tint(ui.highlight, 0.60), width=2)
+            ui.rect_r([x + 3, y + 13, x + 7, y + hh - 13], 2, fill=ui.highlight)
         cy = y + hh // 2
-        ui.rect_r([x + 14, cy - 17, x + 48, cy + 17], 10,
+        ui.rect_r([x + 14, cy - 18, x + 50, cy + 18], 12,
                   fill=ui.tint(ui.highlight, 0.16))
-        ui.icon_aa(x + 31, cy, g.get("icon", "info"), ui.highlight, r=12)
-        tx = x + 60
-        ui.text((tx, cy - 9), tr(g["label"]), size=21, color=ui.fg, anchor="lm")
-        ui.text((tx, cy + 12), ui.clip(tr(g.get("sub", "")), 14, w - 110), size=14,
+        ui.icon_aa(x + 32, cy, g.get("icon", "info"), ui.highlight, r=12)
+        tx = x + 62
+        ui.text((tx, cy - 9), tr(g["label"]), size=21, color=ui.fg, anchor="lm", bold=True)
+        ui.text((tx, cy + 12), ui.clip(tr(g.get("sub", "")), 14, w - 116), size=14,
                 color=ui.text_sub, anchor="lm")
         if g.get("kind") == "action":
             # 退出程序这种直接执行项:右侧给动作词而不是“进去”的箭头
@@ -3871,6 +4403,8 @@ class App:
             (tr("歌词与封面"), [
                 ("自动", tr("连上 WiFi 后播放时自动获取")),
                 ("批量", tr("设置 → 歌词与封面")),
+                ("听视频", tr("设置→数据与关于:扫描视频文件,只放声音且不联网")),
+                ("异常时长", tr("<15s 或 >12min 不入库也不联网;与扫描视频互斥")),
             ]),
         ]}
     
@@ -4154,7 +4688,7 @@ class App:
 
     def _ensure_data(self):
         if not self.library.loaded:
-            self.library.scan()
+            self._scan_now()
 
     def _shot_modes(self):
         """调试用:把四个播放模式的按钮栏纵向拼成一张图。"""

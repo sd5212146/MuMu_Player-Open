@@ -12,7 +12,11 @@ import urllib.parse
 
 from core import config
 
-TS_RE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
+# 时间戳两种写法都吃:标准 `[mm:ss.xx]` 与某些源发的 `[mm:ss:xx]`
+# (设备实测网易云回过 `[00:00:00]此歌曲为没有填词的纯音乐`)。
+# 以前第三种写法匹配不上 → 整行退化成“无时间轴纯文本”,
+# 既不跟进度走,还从区顶铺下来压住歌名。
+TS_RE = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)(?:[:.](\d{1,3}))?\]")
 
 # 对齐原项目 LyricsFetcher.BROWSER_UA:网易云会直接忽略非浏览器 UA
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -34,11 +38,16 @@ class Lyrics:
     def __init__(self):
         self.lines = []        # [(sec, text), ...]
         self.plain = False     # 无时间轴
+        self.placeholder = False   # 整段都是“纯音乐占位套话”→ 不当作歌词显示
         self.source = ""       # sidecar/online/embedded/none
         self.query = ""        # 命中的查询候选(调试用)
 
     def __bool__(self):
         return bool(self.lines)
+
+    def usable(self):
+        """有可显示的歌词(有内容且不是占位句)。"""
+        return bool(self.lines) and not self.placeholder
 
     def active_index(self, pos, offset=0.0):
         if not self.lines or self.plain:
@@ -65,6 +74,41 @@ def _cache_file(song_path):
     return os.path.join(config.LYR_CACHE_DIR, _cache_key(song_path) + ".lrc")
 
 
+# 纯音乐占位句:各源在“无词曲目”上返回的固定套话(网易云/QQ 常见
+# “此歌曲为没有填词的纯音乐，请您欣赏”)。它会被当成正经歌词缓存下来,
+# 界面上就是一行压在歌名上的噪声 —— 所以整段都是套话时直接当无歌词处理。
+# 判据保守:行数 ≤ 3 且**每一行**都命中占位短语才算,真歌词不会整首都是套话。
+PLACEHOLDER_MARKS = (
+    "没有填词的纯音乐", "没有歌词的纯音乐", "无歌词的纯音乐", "此曲为纯音乐",
+    "该曲为纯音乐", "本曲为纯音乐", "歌曲为纯音乐", "纯音乐请欣赏", "纯音乐请",
+    "请欣赏", "暂无歌词", "没有歌词", "无歌词", "纯音乐", "纯奏",
+    "instrumental", "nolyrics", "nolyric", "novocal", "onlymusic", "pleaseenjoy",
+)
+
+
+def _norm_mark(text):
+    """只留汉字/字母/数字,去掉标点与括号(占位句写法五花八门)。"""
+    return re.sub(r"[^0-9a-z\u4e00-\u9fff]", "", (text or "").lower())
+
+
+def is_placeholder(lines):
+    if not lines or len(lines) > 3:
+        return False
+    for _t, txt in lines:
+        n = _norm_mark(txt)
+        if not n or not any(m in n for m in PLACEHOLDER_MARKS):
+            return False
+    return True
+
+
+def _stamp_sec(mm, ss, frac):
+    """把时间戳三元组换成秒。第三段 1~2 位当百分秒、3 位当毫秒。"""
+    t = int(mm) * 60 + float(ss)
+    if frac:
+        t += int(frac) / (100.0 if len(frac) <= 2 else 1000.0)
+    return t
+
+
 def parse_lrc(text):
     out = []
     for raw in text.splitlines():
@@ -75,9 +119,9 @@ def parse_lrc(text):
             if content:
                 out.append((None, content))
             continue
-        for mm, ss in stamps:
+        for mm, ss, frac in stamps:
             try:
-                t = int(mm) * 60 + float(ss)
+                t = _stamp_sec(mm, ss, frac)
             except ValueError:
                 continue
             out.append((t, content))
@@ -87,12 +131,14 @@ def parse_lrc(text):
         ly = Lyrics()
         ly.lines = timed
         ly.source = "timed"
+        ly.placeholder = is_placeholder(timed)
         return ly
     # 纯文本歌词
     ly = Lyrics()
     ly.lines = [(0.0, x) for _t, x in out]
     ly.plain = True
     ly.source = "plain"
+    ly.placeholder = is_placeholder(ly.lines)
     return ly
 
 

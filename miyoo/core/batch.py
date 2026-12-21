@@ -6,13 +6,20 @@
 import time
 import threading
 
+from core import config
 from core.i18n import tr
 from meta import cover as cvr
 from meta import lyrics as lyr
 
-ABNORMAL_MIN = 15.0
-ABNORMAL_MAX = 720.0
+# 判据只住在 config —— 播放时的在线获取(ui/app.py)要用同一个值。
+ABNORMAL_MIN = config.ABNORMAL_MIN
+ABNORMAL_MAX = config.ABNORMAL_MAX
 GAP = 0.25          # 每次请求之间的间隔,避免打爆接口
+
+
+def is_video(path):
+    """视频一律不联网 —— 文件名多是动漫/影片标题,拿它去搜歌词封面纯属白跑流量。"""
+    return bool(path) and path.lower().endswith(config.VIDEO_EXTS)
 
 
 class BatchFetcher:
@@ -30,6 +37,8 @@ class BatchFetcher:
     def pending(self, songs, kind):
         out = []
         for s in songs:
+            if is_video(s.path):
+                continue          # 不计入待处理,否则进度条白走一截
             if kind == "cover":
                 if cvr.load_local(s.path) is None:
                     out.append(s)
@@ -62,11 +71,14 @@ class BatchFetcher:
         self._cancel = True
 
     def _run(self, jobs, settings):
-        skip_abnormal = settings.get("skip_abnormal", True)
+        skip_abnormal = settings.get("skip_abnormal", False)
         write_lrc = settings.get("write_lrc", False)
         for s in jobs:
             if self._cancel:
                 break
+            if is_video(s.path):      # 保险:旧缓存里可能混着视频
+                self.done += 1
+                continue
             d = float(s.duration or 0)
             if skip_abnormal and d and (d < ABNORMAL_MIN or d > ABNORMAL_MAX):
                 self.done += 1

@@ -31,6 +31,11 @@ class MusicScanner(val context: Context) {
         private val AUDIO_EXTENSIONS = setOf(
             "mp3", "flac", "ape", "wav", "ogg", "aac", "wma", "m4a", "m4b", "opus"
         )
+        // 视频扩展名（「听视频」：只放声音），与 H700/MIYOO 的 config.VIDEO_EXTS 对齐
+        private val VIDEO_EXTENSIONS = setOf(
+            "mp4", "m4v", "mkv", "avi", "wmv", "flv", "mov", "webm",
+            "ts", "m2ts", "mpg", "mpeg", "3gp", "vob", "rm", "rmvb", "ogv"
+        )
     }
 
     private val projection = arrayOf(
@@ -73,6 +78,50 @@ class MusicScanner(val context: Context) {
         val selection = "${MediaStore.Audio.Media.MIME_TYPE} LIKE ?"
         val args = arrayOf("audio/%")
         return querySongs(uri, selection, args, tag)
+    }
+
+    /**
+     * 扫描视频文件（「听视频」：只放声音，所以和音频一样进曲库）。
+     * 返回的 Song isVideo=true，id 走负数区间（与音频/SAF 都不冲突）。
+     */
+    private fun scanVideosFromUri(uri: Uri, tag: String): List<Song> {
+        val songs = mutableListOf<Song>()
+        val proj = arrayOf(
+            MediaStore.Video.Media._ID, MediaStore.Video.Media.TITLE,
+            MediaStore.Video.Media.DURATION, MediaStore.Video.Media.DATA,
+            MediaStore.Video.Media.SIZE, MediaStore.Video.Media.DATE_ADDED,
+            MediaStore.Video.Media.BUCKET_DISPLAY_NAME
+        )
+        try {
+            val cursor = context.contentResolver.query(uri, proj, null, null, null)
+            cursor?.use { c ->
+                while (c.moveToNext()) {
+                    val path = c.getString(3) ?: ""
+                    if (path.isBlank()) continue
+                    val vid = c.getLong(0)
+                    val bucket = c.getString(6)?.takeIf { it.isNotBlank() } ?: "视频"
+                    songs.add(
+                        Song(
+                            id = -1_000_000_000L - vid,
+                            title = c.getString(1)?.takeIf { it.isNotBlank() }
+                                ?: path.substringAfterLast('/').substringBeforeLast('.'),
+                            artist = "视频",
+                            album = bucket,
+                            duration = c.getLong(2),
+                            filePath = path,
+                            albumArtUri = null,
+                            size = c.getLong(4),
+                            dateAdded = c.getLong(5),
+                            isVideo = true
+                        )
+                    )
+                }
+            }
+            LogManager.i(TAG, "$tag: ${songs.size} 个视频")
+        } catch (e: Exception) {
+            LogManager.e(TAG, "$tag 视频扫描异常: ${e.message}")
+        }
+        return songs
     }
 
     /** 按路径前缀扫描音频文件（用于卷名查询失败时的兜底） */
@@ -187,7 +236,7 @@ class MusicScanner(val context: Context) {
                     try {
                         if (DocumentsContract.Document.MIME_TYPE_DIR == mimeType) {
                             traverseSafTree(parentUri, docId, dirPath, volumeName, songs, idCounter, depth + 1)
-                        } else if (mimeType.startsWith("audio/")) {
+                        } else if (mimeType.startsWith("audio/") || mimeType.startsWith("video/")) {
                             val docUri = DocumentsContract.buildDocumentUriUsingTree(parentUri, docId)
                             extractSongFromSaf(
                                 docUri, docId, displayName, size,
@@ -250,7 +299,8 @@ class MusicScanner(val context: Context) {
                     albumArtUri = null, // 由 AlbumArtFetcher 后续通过内嵌/网络获取
                     size = size,
                     dateAdded = System.currentTimeMillis() / 1000,
-                    contentUri = docUri // SAF content URI 用于播放
+                    contentUri = docUri, // SAF content URI 用于播放
+                    isVideo = displayName.substringAfterLast('.', "").lowercase() in VIDEO_EXTENSIONS
                 )
             } catch (e: Exception) {
                 LogManager.d(TAG, "SAF 元数据提取失败: $displayName: ${e.message}")
@@ -266,7 +316,7 @@ class MusicScanner(val context: Context) {
     }
 
 
-    suspend fun scanAllMusic(): List<Song> = withContext(Dispatchers.IO) {
+    suspend fun scanAllMusic(includeVideo: Boolean = true): List<Song> = withContext(Dispatchers.IO) {
         // ==== 主方案：EXTERNAL_CONTENT_URI 一次覆盖所有外部存储（最可靠，业界标准做法）====
         LogManager.i(TAG, "主方案: EXTERNAL_CONTENT_URI 扫描...")
         val primarySongs = scanFromUri(
@@ -364,7 +414,22 @@ class MusicScanner(val context: Context) {
         val merged = (primarySongs + fallbackSongs).filter { song ->
             seen.add(song.filePath)
         }
-        LogManager.i(TAG, "合并去重后: ${merged.size} 首")
-        merged
+        LogManager.i(TAG, "合并去重后: ${merged.size} 首音频")
+
+        // ==== 视频（「听视频」）：只在开了扫描视频时查；扩展名与音频不重叠 ====
+        val videos = if (includeVideo) {
+            val vids = mutableListOf<Song>()
+            vids.addAll(scanVideosFromUri(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, "视频主方案"))
+            for (volName in volumes) {
+                try {
+                    vids.addAll(scanVideosFromUri(
+                        MediaStore.Video.Media.getContentUri(volName.lowercase()), "视频[$volName]"))
+                } catch (_: Exception) { }
+            }
+            val picked = vids.filter { seen.add(it.filePath) }
+            LogManager.i(TAG, "视频: ${picked.size} 个 (includeVideo=true)")
+            picked
+        } else emptyList()
+        merged + videos
     }
 }

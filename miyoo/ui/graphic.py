@@ -409,11 +409,26 @@ class UserInterface:
         self.active_image.paste(out, (x0, y0))
         return out
 
+    def _round_mask(self, size, radius):
+        """圆角矩形 mask(L 模式,255=显示),按 (size, radius) 缓存。
+        切歌动画每帧都要用,不能像 _rounded 那样每次新建。"""
+        cache = getattr(self, "_rmask_cache", None)
+        if cache is None:
+            cache = self._rmask_cache = {}
+        key = (int(size[0]), int(size[1]), int(radius))
+        m = cache.get(key)
+        if m is None:
+            from PIL import ImageDraw as _ID
+            m = Image.new("L", (key[0], key[1]), 0)
+            _ID.Draw(m).rounded_rectangle([0, 0, key[0] - 1, key[1] - 1],
+                                          radius=int(radius), fill=255)
+            if len(cache) > 8:
+                cache.clear()
+            cache[key] = m
+        return m
+
     def _rounded(self, img, radius):
-        from PIL import ImageDraw as _ID
-        mask = Image.new("L", img.size, 0)
-        d = _ID.Draw(mask)
-        d.rounded_rectangle([0, 0, img.size[0] - 1, img.size[1] - 1], radius=radius, fill=255)
+        mask = self._round_mask(img.size, radius)
         out = Image.new("RGB", img.size, self.bg)
         out.paste(img, (0, 0), mask)
         return out
@@ -634,6 +649,18 @@ class UserInterface:
             lw = max(2, int(r * 0.18))
             d.line([cx + r * 0.4, cy - r * 0.8, cx - r * 0.5, cy], fill=color, width=lw)
             d.line([cx - r * 0.5, cy, cx + r * 0.4, cy + r * 0.8], fill=color, width=lw)
+        elif kind == "exit":
+            # 退出程序:左侧门框(开口向右) + 向右箭头(对齐安卓的 exit_to_app)
+            lw = max(2, int(r * 0.16))
+            d.line([cx - r * 0.85, cy - r * 0.78, cx - r * 0.85, cy + r * 0.78],
+                   fill=color, width=lw)
+            d.line([cx - r * 0.85, cy - r * 0.78, cx - r * 0.10, cy - r * 0.78],
+                   fill=color, width=lw)
+            d.line([cx - r * 0.85, cy + r * 0.78, cx - r * 0.10, cy + r * 0.78],
+                   fill=color, width=lw)
+            d.line([cx - r * 0.05, cy, cx + r * 0.88, cy], fill=color, width=lw)
+            d.line([cx + r * 0.44, cy - r * 0.42, cx + r * 0.88, cy], fill=color, width=lw)
+            d.line([cx + r * 0.88, cy, cx + r * 0.44, cy + r * 0.42], fill=color, width=lw)
         elif kind == "search":
             lw = max(2, int(r * 0.16))
             d.ellipse([cx - r * 0.85, cy - r * 0.85, cx + r * 0.25, cy + r * 0.25],
@@ -657,12 +684,18 @@ class UserInterface:
                       outline=color, width=lw)
             d.text((cx, cy + r * 0.18), "i", font=_font(int(r * 1.25)), fill=color, anchor="mm")
         elif kind == "palette":
-            lw = max(2, int(r * 0.14))
-            d.ellipse([cx - r * 0.9, cy - r * 0.9, cx + r * 0.9, cy + r * 0.9],
+            lw = max(2, int(r * 0.13))
+            # 调色板:扁圆轮廓 + 右下拇指孔 + 上缘三个颜料点
+            # (旧版是正圆里塞三个点,看上去像笑脸)
+            d.ellipse([cx - r * 0.95, cy - r * 0.80, cx + r * 0.95, cy + r * 0.80],
                       outline=color, width=lw)
-            d.ellipse([cx - r * 0.45, cy - r * 0.35, cx - r * 0.05, cy + 0.05 * r], fill=color)
-            d.ellipse([cx + r * 0.1, cy - r * 0.55, cx + r * 0.5, cy - r * 0.15], fill=color)
-            d.ellipse([cx + r * 0.25, cy + r * 0.1, cx + r * 0.65, cy + r * 0.5], fill=color)
+            hx, hy, hr = cx + r * 0.40, cy + r * 0.30, r * 0.26
+            d.ellipse([hx - hr, hy - hr, hx + hr, hy + hr], fill=self.bg,
+                      outline=color, width=max(1, int(r * 0.09)))
+            pr = r * 0.155
+            for fx, fy in ((-0.52, -0.28), (-0.10, -0.50), (0.34, -0.32)):
+                d.ellipse([cx + r * fx - pr, cy + r * fy - pr,
+                           cx + r * fx + pr, cy + r * fy + pr], fill=color)
         elif kind == "timer":
             lw = max(2, int(r * 0.14))
             d.ellipse([cx - r * 0.8, cy - r * 0.65, cx + r * 0.8, cy + r * 0.95],

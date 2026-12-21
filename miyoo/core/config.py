@@ -10,10 +10,16 @@ import subprocess
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 APP_NAME = "MuMuPlayer"
-# MIYOO 移植版基号跟随 H700,末尾标 M 以区分
-VERSION = "0.3.15M"
+# MIYOO 移植版基号与 H700/安卓统一,不再加 M 后缀(用户 2026-12-21 定)
+VERSION = "1.0.12"
 APP_VERSION = VERSION
 LOGO_FILE = os.path.join(APP_DIR, "logo.png")
+# 无封面时的唱片占位图(与安卓 drawable/disk.png 同源,由 Dev/tools/gen_vinyl.py 生成)
+DISK_FILE = os.path.join(APP_DIR, "disk.png")
+# 唱机面板(木纹 + 银色转盘外沿 + 枢轴塔 + 右下旋钮),盖在 disk.png 下面
+DECK_FILE = os.path.join(APP_DIR, "deck.png")
+# 静态合成图(面板+黑胶+唱臂):列表缩略图用,与安卓 drawable/disk.png 同一张
+DECK_FULL_FILE = os.path.join(APP_DIR, "deck_full.png")
 
 # ============================================================
 # MIYOO Flip 355 路径布局
@@ -53,6 +59,9 @@ STORAGE_LABELS = [
     ("/mnt/sdcard", "SD卡"),
 ]
 MUSIC_ROOTS = ["/mnt/sdcard/music", "/mnt/sdcard/Music"]
+# 视频目录:开了“扫描视频文件”(scan_video)才额外走这几棵树。
+# 不能像 H700 那样把整张卡当根 —— 实测扫整卡会超时(见 Dev/notes/music-miyoo.md)。
+VIDEO_ROOTS = ["/mnt/sdcard/video", "/mnt/sdcard/Video"]
 SKIP_DIR_NAMES = {"roms", "save", "bezels", "bios", "saves", "states", "thumbnails",
                   ".config", "system volume information", "emulationstation",
                   "emulators", "ports", "retroarch", "ruffle", "steam", "wine",
@@ -62,8 +71,20 @@ SKIP_DIR_NAMES = {"roms", "save", "bezels", "bios", "saves", "states", "thumbnai
                   "portmaster", "gmu_chs", "wiliwili"}
 
 # 支持的音频扩展(对齐原项目:MP3/FLAC/APE/WAV/OGG/AAC/WMA/M4A 等)
+# 注:.mp4 已移到 VIDEO_EXTS —— 是否扫进曲库由设置项 scan_video 决定。
 AUDIO_EXTS = (".mp3", ".flac", ".ape", ".wav", ".ogg", ".oga", ".m4a", ".aac",
-              ".wma", ".opus", ".aiff", ".aif", ".m4b", ".mp4", ".dsf")
+              ".wma", ".opus", ".aiff", ".aif", ".m4b", ".dsf")
+
+# 视频扩展:mpv 是 --no-video 启动的,放视频只出声音,正好拿来“听视频”。
+# 扫不扫由 settings["scan_video"] 控制(默认开),见 library.is_audio。
+VIDEO_EXTS = (".mp4", ".m4v", ".mkv", ".avi", ".wmv", ".flv", ".mov", ".webm",
+              ".ts", ".m2ts", ".mpg", ".mpeg", ".3gp", ".vob", ".rm", ".rmvb",
+              ".ogv")
+
+# “异常时长”判据(秒):短于此或长于此不像一首歌(短视频/录音/坏文件)。
+# 批量获取(core/batch.py)与播放时的在线获取(ui/app.py)共用这一处。
+ABNORMAL_MIN = 15.0
+ABNORMAL_MAX = 720.0
 
 # 屏幕基准。MIYOO Flip 固定 640×480(4:3),KMSDRM 驱动。
 # 布局代码均按 SCREEN_W/SCREEN_H 相对计算。

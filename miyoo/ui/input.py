@@ -46,6 +46,42 @@ ABS_L2, ABS_R2 = 2, 5
 TRIG_THRESH = 100     # 0-255 域上 >~40% 行程算按下
 
 
+def _key_bitmap_has_vol(ev_path):
+    """读 sysfs capabilities/key,判该设备是否声明了 KEY_VOLUMEDOWN(114)/
+    KEY_VOLUMEUP(115)。capabilities 是空格分隔的十六进制字,**高位在前**,
+    64 位内核每字 16 位。"""
+    p = "/sys/class/input/%s/device/capabilities/key" % os.path.basename(ev_path)
+    try:
+        words = open(p).read().split()
+    except Exception:
+        return False
+
+    def bit(i):
+        idx = len(words) - 1 - (i // 64)      # 从右往左数第几个字
+        if idx < 0:
+            return False
+        try:
+            v = int(words[idx], 16)
+        except ValueError:
+            return False
+        return bool((v >> (i % 64)) & 1)
+
+    return bit(114) or bit(115)
+
+
+def find_vol_device(exclude=None):
+    """找机身音量键所在的设备。
+    实测(2026-12-21 抓包):114/115 落在 `gpio-keys-polled`(event0),而虚拟手柄
+    `MIYOO Player1`(event5) 的 KEY 位图根本不含 114/115 —— 所以只读 event5 永远
+    收不到音量键(系统 keymon 同时读它并把音量写进 ALSA 'SPK Volume')。"""
+    for ev in sorted(glob.glob("/dev/input/event*")):
+        if exclude and ev == exclude:
+            continue
+        if _key_bitmap_has_vol(ev):
+            return ev
+    return None
+
+
 def find_device():
     """查找 MIYOO 手柄设备(event),通过设备名中 "MIYOO" 识别。"""
     for ev in sorted(glob.glob("/dev/input/event*")):
@@ -76,8 +112,11 @@ class InputManager:
         self.q = queue.Queue()
         self.down = set()
         self.device_path = find_device() if enabled else None
+        # 音量键在另一个设备(event0)上,单独起一个读线程并回同一个队列
+        self.vol_path = find_vol_device(self.device_path) if enabled else None
         self._stop = False
         self._thread = None
+        self._vol_thread = None
         self.last_raw = None
         self._hat_x = 0
         self._hat_y = 0
@@ -87,14 +126,21 @@ class InputManager:
         if enabled and not self.device_path:
             print("[input] MIYOO Player1 not found")
         elif enabled:
-            self._thread = threading.Thread(target=self._run, daemon=True)
+            self._thread = threading.Thread(target=self._run,
+                                           args=(self.device_path,), daemon=True)
             self._thread.start()
+        if enabled and self.vol_path:
+            self._vol_thread = threading.Thread(target=self._run,
+                                               args=(self.vol_path,), daemon=True)
+            self._vol_thread.start()
+        elif enabled:
+            print("[input] volume-key device not found")
 
-    def _run(self):
+    def _run(self, path):
         while not self._stop:
             fd = None
             try:
-                fd = os.open(self.device_path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
+                fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0))
                 while not self._stop:
                     try:
                         data = os.read(fd, EVENT_SIZE * 128)
@@ -144,19 +190,33 @@ class InputManager:
                 if t0 is not None and (time.time() - t0) * 1000 >= self.hold_ms:
                     self.q.put(name + "_HOLD")
         elif etype == EV_ABS:
+            # 方向键走 EV_ABS(HAT),不在 CODE_NAME 里。以前 down/down_at 只由
+            # EV_KEY 维护 → `is_down("LEFT")` 恒为 False,长按左右连发调进度失效。
             if code == HAT_Y:
                 if value == self._hat_y:
                     return
+                prev = DY.get(self._hat_y)
+                if prev:
+                    self.down.discard(prev)
+                    self.down_at.pop(prev, None)
                 self._hat_y = value
                 d = DY.get(value)
                 if d:
+                    self.down.add(d)
+                    self.down_at[d] = time.time()
                     self.q.put(d)
             elif code == HAT_X:
                 if value == self._hat_x:
                     return
+                prev = DX.get(self._hat_x)
+                if prev:
+                    self.down.discard(prev)
+                    self.down_at.pop(prev, None)
                 self._hat_x = value
                 d = DX.get(value)
                 if d:
+                    self.down.add(d)
+                    self.down_at[d] = time.time()
                     self.q.put(d)
             elif code in (ABS_L2, ABS_R2):
                 # MIYOO L2/R2 为模拟轴 → 上升沿发一次同名事件

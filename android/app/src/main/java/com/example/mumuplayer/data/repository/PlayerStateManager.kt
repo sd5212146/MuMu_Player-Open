@@ -20,6 +20,7 @@ class PlayerStateManager(context: Context) {
         private const val KEY_AUTO_ROTATE = "auto_rotate"
         private const val KEY_SIMPLIFIED_DISPLAY = "simplified_display"
         private const val KEY_SKIP_SHORT_LONG_SONGS = "skip_short_long_songs"
+        private const val KEY_SCAN_VIDEO = "scan_video"
         private const val KEY_COMPACT_BUTTON_BAR = "compact_button_bar"
         private const val KEY_AVOID_NAV_BAR = "avoid_nav_bar"
         private const val KEY_LOW_PERFORMANCE_MODE = "low_performance_mode"
@@ -102,11 +103,18 @@ class PlayerStateManager(context: Context) {
         prefs.edit().putBoolean(KEY_SIMPLIFIED_DISPLAY, enabled).apply()
     }
 
-    /** 跳过异常时长歌曲（<15s 或 >12min），默认开启 */
-    fun isSkipShortLongSongs(): Boolean = prefs.getBoolean(KEY_SKIP_SHORT_LONG_SONGS, true)
+    /** 跳过异常时长歌曲（<15s 或 >12min），默认关闭（与“扫描视频”互斥，后者默认开） */
+    fun isSkipShortLongSongs(): Boolean = prefs.getBoolean(KEY_SKIP_SHORT_LONG_SONGS, false)
 
     fun setSkipShortLongSongs(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_SKIP_SHORT_LONG_SONGS, enabled).apply()
+    }
+
+    /** 扫描视频文件（「听视频」），默认开启；与“跳过异常时长”互斥 */
+    fun isScanVideo(): Boolean = prefs.getBoolean(KEY_SCAN_VIDEO, true)
+
+    fun setScanVideo(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SCAN_VIDEO, enabled).apply()
     }
 
     /** 竖屏精简控制栏（打开后隐藏倍速和全屏图标），默认开启 */

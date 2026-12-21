@@ -30,7 +30,8 @@ data class Song(
     val albumArtUri: Uri? = null,
     val size: Long = 0L,
     val dateAdded: Long = 0L,
-    val contentUri: Uri? = null  // SAF content:// URI（U盘歌曲播放用）
+    val contentUri: Uri? = null,  // SAF content:// URI（U盘歌曲播放用）
+    val isVideo: Boolean = false  // 视频文件（「听视频」）：只放声音，不联网取歌词/封面
 ) {
     /** 从文件路径提取父文件夹名。存储卷根目录的名称由 LibraryViewModel.groupByFolder 覆盖。 */
     val folderName: String
@@ -73,6 +74,8 @@ data class Song(
 /** 解析专辑封面 URI。优先级：侧边 .jpg > 内嵌封面 > MediaStore */
 @Suppress("DEPRECATION")
 fun Song.resolveAlbumArtUri(context: Context): Uri? {
+    // 视频不解析专辑封面（没有内嵌图，解析还会拖慢列表）
+    if (isVideo) return null
     // 0. 检查内存缓存（避免进入 library tab 时大量并发解析）
     if (filePath.isNotEmpty()) {
         Song.getCachedArtUri(filePath)?.let { return it }

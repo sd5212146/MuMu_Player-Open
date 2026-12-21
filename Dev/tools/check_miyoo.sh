@@ -56,7 +56,7 @@ try:
     assert os.path.exists(appmod.HALL_NODE), "霍尔节点不存在:%s" % appmod.HALL_NODE
     assert a.page == appmod.PAGE_PLAYER, "启动应落在播放页"
     assert a.focus == "list", "启动焦点应是内容区"
-    a.library.scan()
+    a._scan_now()
     print("   曲库 %d 首 / %d 个文件夹" % (len(a.library.songs), len(a.library.folders)))
     for name in ("lib", "songs", "player", "full", "full_lyrics", "settings",
                  "set_group", "set_group2", "set_opts", "set_flags",
@@ -212,6 +212,203 @@ try:
     a._should_exit = False
     a.page = appmod.PAGE_PLAYER
     print("   焦点隔离 / 三级页不带动外层 / 主页末项退出 OK")
+
+    # ---- v0.3.16M:扫描视频文件 / 跳过异常时长(互斥,且播放时真的生效) ----
+    import shutil as _sh
+    from core import config as _cfg
+    from core import library as _lib
+    from core import batch as _batch
+    assert ".mp4" not in _cfg.AUDIO_EXTS, ".mp4 还挂在 AUDIO_EXTS 上,关不掉"
+    assert ".mp4" in _cfg.VIDEO_EXTS and ".mkv" in _cfg.VIDEO_EXTS
+    assert _lib.is_audio("x.mp3") and _lib.is_audio("x.MP4", True)
+    assert not _lib.is_audio("x.mp4", False), "关掉视频扫描后 mp4 不该入库"
+    assert not _lib.is_audio("x.txt", True)
+    assert _batch.ABNORMAL_MIN == _cfg.ABNORMAL_MIN == 15.0, "判据没统一到 config"
+    _fx = "/tmp/mu_scan_fx"
+    _sh.rmtree(_fx, ignore_errors=True); os.makedirs(_fx)
+    for _n in ("a.mp3", "b.mp4", "c.mkv"):
+        open(os.path.join(_fx, _n), "wb").close()
+    _Lv = _lib.Library(); _Lv.with_video = True
+    assert sorted(os.path.basename(s.path) for s in _Lv.scan(roots=[_fx])) == \
+        ["a.mp3", "b.mp4", "c.mkv"], "开视频扫描扫出的不对"
+    _L0 = _lib.Library(); _L0.with_video = False
+    assert sorted(os.path.basename(s.path) for s in _L0.scan(roots=[_fx])) == \
+        ["a.mp3"], "关视频扫描后应只剩音频"
+    assert sorted(os.path.basename(p) for _nm, p, _d, _s in _L0.list_dir(_fx)) == \
+        ["a.mp3"], "list_dir 没跟着 with_video 走"
+    print("   扫描范围随 scan_video 开关 OK(mp4/mkv 可关)")
+    # ---- 时长探测 + 异常时长的文件真的不入库(用户定的语义) ----
+    import struct as _st
+    from core import tags as _tg
+    _dx = "/tmp/mu_dur_fx"
+    _sh.rmtree(_dx, ignore_errors=True); os.makedirs(_dx)
+    _odb = _cfg.DB_FILE
+    _cfg.DB_FILE = "/tmp/mu_dur_lib.json"      # 别把假条目写进用户缓存
+    try:
+        def _mkmp4(ver, ts, du):
+            pl = bytearray([ver, 0, 0, 0])
+            if ver:
+                pl += b"\x00" * 16 + _st.pack(">I", ts) + _st.pack(">Q", du)
+            else:
+                pl += b"\x00" * 8 + _st.pack(">I", ts) + _st.pack(">I", du)
+            pl += b"\x00" * (100 - len(pl))
+            return (b"ftypisom" + b"\x00" * 20 + b"mdat" + b"\x11" * 4096 +
+                    _st.pack(">I", 8 + len(pl)) + b"mvhd" + bytes(pl))
+        _fr = (bytes([0xFF, 0xFB, 0x90, 0x00]) + b"\x00" * 32 + b"Xing" +
+               _st.pack(">II", 1, 1000) + b"\x00" * (417 - 4 - 32 - 12))
+        open(_dx + "/video.mp4", "wb").write(_mkmp4(0, 1000, 900000))       # 900s
+        open(_dx + "/song.m4a", "wb").write(_mkmp4(1, 44100, 44100 * 200))  # 200s
+        open(_dx + "/song.mp3", "wb").write(_fr * 3)                        # 26.1s
+        open(_dx + "/clip.mp3", "wb").write(
+            _fr.replace(_st.pack(">I", 1000), _st.pack(">I", 100)) * 3)     # 2.6s
+        open(_dx + "/old.ape", "wb").write(b"MARK ----begin----" + b"\x00" * 64)
+        assert abs(_tg.read_duration(_dx + "/video.mp4") - 900.0) < 1, "mp4 mvhd 不对"
+        assert abs(_tg.read_duration(_dx + "/song.m4a") - 200.0) < 1, "mp4 v1 不对"
+        assert abs(_tg.read_duration(_dx + "/song.mp3") - 1000 * 1152 / 44100.0) < 0.5, \
+            "mp3 Xing 不对"
+        assert abs(_tg.read_duration(_dx + "/clip.mp3") - 100 * 1152 / 44100.0) < 0.5
+        assert _tg.read_duration(_dx + "/old.ape") == 0.0, "解不出的格式必须给 0"
+        # 真实组合(两开关互斥,不会同时开):关视频扫描 + 开异常过滤
+        _Lg = _lib.Library(); _Lg.with_video, _Lg.skip_abnormal = False, True
+        _keep = sorted(os.path.basename(s.path) for s in _Lg.scan(roots=[_dx]))
+        assert _keep == ["old.ape", "song.m4a", "song.mp3"], \
+            "mp4 靠扩展名排除、clip.mp3 靠时长挡掉: %s" % _keep
+        assert _Lg.filtered == 1, "只有 clip.mp3 该计入 filtered,实际 %d" % _Lg.filtered
+        _Ln = _lib.Library(); _Ln.with_video, _Ln.skip_abnormal = True, False
+        _all = sorted(os.path.basename(s.path) for s in _Ln.scan(roots=[_dx]))
+        assert _all == ["clip.mp3", "old.ape", "song.m4a", "song.mp3", "video.mp4"], \
+            "开扫描视频就该含 mp4: %s" % _all
+        assert _Ln.filtered == 0, "没开过滤就不该有计数"
+        # 视频不探时长 —— 几百 MB 读头尾太慢,而且互斥下用不到
+        _vs = [s for s in _Ln.songs if s.path.endswith("video.mp4")][0]
+        assert _vs.duration == 0.0, "视频不该被探时长: %s" % _vs.duration
+        assert sorted(os.path.basename(p) for _n, p, _d, _s in _Lg.list_dir(_dx)) == _keep, \
+            "list_dir 与 scan 口径不一致"
+        # VIDEO_ROOTS:只有开了扫描视频才额外走那棵树(MIYOO 不能整卡扫)
+        _dy = _dx + "_m"
+        os.makedirs(_dy, exist_ok=True)
+        open(_dy + "/only.mp3", "wb").write(_fr * 3)
+        _omr, _ovr = _cfg.MUSIC_ROOTS, _cfg.VIDEO_ROOTS
+        _cfg.MUSIC_ROOTS, _cfg.VIDEO_ROOTS = [_dy], [_dx]
+        try:
+            _Ra = _lib.Library(); _Ra.with_video, _Ra.skip_abnormal = True, False
+            gota = sorted(os.path.basename(s.path) for s in _Ra.scan())
+            assert "video.mp4" in gota and "only.mp3" in gota, \
+                "开扫描视频时 VIDEO_ROOTS 也该走到: %s" % gota
+            _Rb = _lib.Library(); _Rb.with_video, _Rb.skip_abnormal = False, False
+            gotb = sorted(os.path.basename(s.path) for s in _Rb.scan())
+            assert gotb == ["only.mp3"], "关扫描视频不该走 VIDEO_ROOTS: %s" % gotb
+            # 同一棵树写两遍(vfat 卡上 /Video 与 /video 是同一目录)不得让条目翻倍
+            _cfg.MUSIC_ROOTS, _cfg.VIDEO_ROOTS = [_dy, _dy], [_dx, _dx]
+            _Rc = _lib.Library(); _Rc.with_video, _Rc.skip_abnormal = True, False
+            goc = sorted(os.path.basename(s.path) for s in _Rc.scan())
+            assert len(goc) == len(set(goc)), "根目录重复时条目翻倍了: %s" % goc
+        finally:
+            _cfg.MUSIC_ROOTS, _cfg.VIDEO_ROOTS = _omr, _ovr
+        a.settings["skip_abnormal"] = True
+        a._sync_scan_flags(a.library)
+        assert a.library.skip_abnormal is True, "_sync_scan_flags 没同步开关"
+        a.settings["skip_abnormal"] = False
+        a._sync_scan_flags(a.library)
+        assert a.library.skip_abnormal is False
+        a.library.filtered = 3
+        assert "·" in a._scan_summary(), "重扫行没显示挡掉数量"
+        a.library.filtered = 0
+        assert "·" not in a._scan_summary(), "没过滤就不该提挡掉"
+        print("   时长探测/不入库过滤/VIDEO_ROOTS OK(视频不探时长,未知时长保留)")
+    finally:
+        _cfg.DB_FILE = _odb
+        _sh.rmtree(_dx, ignore_errors=True)
+        _sh.rmtree(_dx + "_m", ignore_errors=True)
+        try:
+            os.remove("/tmp/mu_dur_lib.json")
+        except OSError:
+            pass
+    # 异常时长判据在播放时也要生效(以前只有批量获取看这个开关)
+    a.settings["skip_abnormal"] = False
+    assert not a._dur_abnormal(3600), "开关关了就不该拦 —— 这就是“不生效”的现场"
+    a.settings["skip_abnormal"] = True
+    assert a._dur_abnormal(800) and a._dur_abnormal(5), "超长/超短应判为异常"
+    assert not a._dur_abnormal(200), "正常时长不该被拦"
+    assert not a._dur_abnormal(0), "时长未知(刚起播)不该拦,否则正常歌也拿不到歌词"
+    _calls = []
+    _oc, _ol = appmod.cvr.fetch_online, appmod.lyr.fetch_online
+    appmod.cvr.fetch_online = lambda *ar, **kw: _calls.append("cover")
+    appmod.lyr.fetch_online = lambda *ar, **kw: _calls.append("lyric")
+    try:
+        _s = _lib.Song(os.path.join(_fx, "a.mp3"), "一首超长歌", duration=800.0)
+        a.playlist.set_list([_s], 0)
+        a.song_cover = None; a.song_lyrics = None; a.lyric_state = "none"
+        a.settings["online_cover"] = True; a.settings["online_lyrics"] = True
+        a.settings["low_perf"] = False
+        a.settings["skip_abnormal"] = True
+        a._kick_online()
+        assert _calls == [], "跳过异常时长没生效,还是联网了: %s" % _calls
+        a.settings["skip_abnormal"] = False
+        a._kick_online()
+        assert "cover" in _calls and "lyric" in _calls, \
+            "关掉开关后应恢复在线获取: %s" % _calls
+    finally:
+        appmod.cvr.fetch_online, appmod.lyr.fetch_online = _oc, _ol
+    print("   跳过异常时长在播放时生效 OK")
+    # 视频一律不联网(跟 skip_abnormal 无关)
+    _vcalls = []
+    _oc2, _ol2 = appmod.cvr.fetch_online, appmod.lyr.fetch_online
+    appmod.cvr.fetch_online = lambda *ar, **kw: _vcalls.append("cover")
+    appmod.lyr.fetch_online = lambda *ar, **kw: _vcalls.append("lyric")
+    try:
+        _v2 = _lib.Song(os.path.join(_fx, "b.mp4"), "一个视频", duration=200.0)
+        a.playlist.set_list([_v2], 0)
+        a.song_cover = None; a.song_lyrics = None; a.lyric_state = "none"
+        a.settings["skip_abnormal"] = False      # 即便没开过滤,视频也不该联网
+        a._kick_online()
+        assert _vcalls == [], "视频联网了: %s" % _vcalls
+        assert a._no_online(_v2) == "视频文件", "判据原因不对: %s" % a._no_online(_v2)
+        _a2 = _lib.Song(os.path.join(_fx, "a.mp3"), "一首歌", duration=200.0)
+        a.playlist.set_list([_a2], 0)
+        a.song_cover = None; a.song_lyrics = None; a.lyric_state = "none"
+        a._kick_online()
+        assert "cover" in _vcalls and "lyric" in _vcalls, \
+            "音频该照常联网: %s" % _vcalls
+        _pj = appmod.batch.BatchFetcher().pending([_v2, _a2], "lyrics")
+        assert [p.path for p in _pj] == [_a2.path], \
+            "歌词批量待处理含视频: %s" % [p.path for p in _pj]
+        _pj2 = appmod.batch.BatchFetcher().pending([_v2, _a2], "cover")
+        assert [p.path for p in _pj2] == [_a2.path], "封面批量待处理含视频"
+    finally:
+        appmod.cvr.fetch_online, appmod.lyr.fetch_online = _oc2, _ol2
+    print("   视频一律不联网 OK(播放与批量都排除)")
+    # 两个开关互斥 + 改完触发重扫(_scan_async 换成计数,不做真扫描)
+    _osa, _rescan = a._scan_async, []
+    a._scan_async = lambda: _rescan.append(1)
+    try:
+        _gd = next(x for x in a._setting_groups() if x.get("key") == "data")
+        _rows = {r.get("key"): r for r in _gd["rows"]}
+        assert _rows["scan_video"].get("default") is True, "扫描视频默认应开"
+        assert _rows["skip_abnormal"].get("default") is False, "互斥:跳过异常默认应关"
+        a.settings["scan_video"] = False
+        a.settings["skip_abnormal"] = False
+        a._apply_row(_rows["scan_video"])        # A 翻转 → 开扫描视频
+        assert a.settings["scan_video"] is True
+        assert a.library.with_video is True, "with_video 没跟上设置"
+        assert _rescan, "改扫描范围后没触发重扫"
+        a.settings["skip_abnormal"] = False
+        a.settings["scan_video"] = True
+        a._apply_row(_rows["skip_abnormal"])     # A 翻转 → 开跳过异常
+        assert a.settings["skip_abnormal"] is True
+        assert a.settings["scan_video"] is False, "开跳过异常没关掉扫描视频"
+        assert a.library.with_video is False, "with_video 没跟着关"
+    finally:
+        a._scan_async = _osa
+    # 旧 settings.json 里两个都 true → 启动校正保留“扫描视频”
+    _pm = a.playlist.mode
+    a.settings["scan_video"] = True
+    a.settings["skip_abnormal"] = True
+    a._restore_state()
+    a.playlist.mode = _pm
+    assert a.settings["skip_abnormal"] is False, "启动时没做互斥校正"
+    assert a.settings["scan_video"] is True
+    print("   扫描视频/跳过异常时长 互斥联动 OK")
 
     # ---- 充电状态独立轮询(与 H700 / MuMuVideo 同步的修正) ----
     # 曾经容量与 status 共用 _BAT_TTL=20s,插上充电器最长 20s 才出闪电。

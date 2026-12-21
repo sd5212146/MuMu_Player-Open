@@ -1,4 +1,4 @@
-# 把本地 .sh 推到 MIYOO(adb)并执行。用法: .\adbsh.ps1 -Script ..\_tmp\x.sh [-Timeout 60] [-Device]
+﻿# 把本地 .sh 推到 MIYOO(adb)并执行。用法: .\adbsh.ps1 -Script ..\_tmp\x.sh [-Timeout 60] [-Device]
 param(
     [Parameter(Mandatory = $true)][string]$Script,
     [int]$Timeout = 120,
@@ -9,6 +9,9 @@ $ErrorActionPreference = "Stop"
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 if (-not (Test-Path $Script)) { throw "no such script: $Script" }
 $name = "mu_" + [IO.Path]::GetFileNameWithoutExtension($Script) + ".sh"
+# adb 把“1 file pushed / 速度”摘要写到 stderr,Stop 模式下会被当成异常终止;
+# 真失败靠 $LASTEXITCODE 判。
+$ErrorActionPreference = "Continue"
 adb -s $Device push $Script "/tmp/$name" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "adb push failed" }
 $out = & adb -s $Device shell "tr -d '\r' < /tmp/$name > /tmp/$name.run; sh /tmp/$name.run 2>&1"

@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +75,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
@@ -82,6 +84,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -247,8 +250,13 @@ fun NowPlayingScreen(
     }
 
     val onSearchLyrics: () -> Unit = {
-        searchTrigger++
-        lyricsResult = LyricsResult(emptyList(), "", isLoading = true)
+        // 视频一律不联网(「听视频」):手动点搜索也不发请求,与 H700/MIYOO 一致
+        if (song?.isVideo == true) {
+            LogManager.i("NowPlaying_Load", "视频文件: 手动搜索已拦截,不联网")
+        } else {
+            searchTrigger++
+            lyricsResult = LyricsResult(emptyList(), "", isLoading = true)
+        }
     }
 
     // 切换歌曲时恢复偏移量并自动获取歌词和封面
@@ -277,6 +285,15 @@ fun NowPlayingScreen(
 
         // song 保证非null
         val s = song ?: return@LaunchedEffect
+
+        // 视频文件一律不联网（「听视频」）：文件名多是动漫/影片标题，搜也白搜
+        if (s.isVideo) {
+            LogManager.i(logTag, "[${s.id}] 视频文件: 不联网取歌词/封面")
+            lyricsResult = LyricsResult(emptyList(), "", isLoading = false)   // 清掉上一首的歌词/残留
+            networkAlbumArtUrl = null
+            lastSongId = s.id
+            return@LaunchedEffect
+        }
 
         // 跳过异常时长歌曲（<15s 或 >12min）：不获取歌词和封面
         if (stateManager.isSkipShortLongSongs() && s.duration > 0) {
@@ -1007,7 +1024,8 @@ private fun PortraitMode(
                                 displayUri = prevUri,
                                 isPlaying = isPlaying,
                                 isAlbumArtLoading = isAlbumArtLoading,
-                                networkAlbumArtUrl = networkAlbumArtUrl
+                                networkAlbumArtUrl = networkAlbumArtUrl,
+                                progress = armSlide(currentPosition, duration)
                             )
                         }
                     }
@@ -1025,7 +1043,8 @@ private fun PortraitMode(
                             displayUri = currentUri,
                             isPlaying = isPlaying,
                             isAlbumArtLoading = isAlbumArtLoading,
-                            networkAlbumArtUrl = networkAlbumArtUrl
+                            networkAlbumArtUrl = networkAlbumArtUrl,
+                            progress = armSlide(currentPosition, duration)
                         )
                     }
                 }
@@ -1187,6 +1206,7 @@ private fun NormalMode(
             song = song,
             isPlaying = isPlaying,
             currentPosition = currentPosition,
+            duration = duration,
             playerTheme = playerTheme,
             lyricsResult = lyricsResult,
             networkAlbumArtUrl = networkAlbumArtUrl,
@@ -1464,7 +1484,8 @@ private fun FullScreenMode(
                                 isAlbumArtLoading = isAlbumArtLoading,
                                 networkAlbumArtUrl = networkAlbumArtUrl,
                                 requestSize = 1024,
-                                contentScale = ContentScale.Fit
+                                contentScale = ContentScale.Fit,
+                                progress = armSlide(currentPosition, duration)
                             )
                         }
                     }
@@ -1486,7 +1507,8 @@ private fun FullScreenMode(
                                 isAlbumArtLoading = isAlbumArtLoading,
                                 networkAlbumArtUrl = networkAlbumArtUrl,
                                 requestSize = 1024,
-                                contentScale = ContentScale.Fit
+                                contentScale = ContentScale.Fit,
+                                progress = armSlide(currentPosition, duration)
                             )
                         }
                     }
@@ -1888,6 +1910,18 @@ private fun FullScreenMode(
 
 /** 无封面时显示的旋转黑胶唱??*/
 /** 专辑封面内容（支持不同尺寸和裁切模式） */
+// 无封面时的“唱机”分层图(与掌机 ui/app.py 的 DECK_* 以及 Dev/tools/gen_deck.py 保持同步)。
+// 整张图不能直接旋转 —— 那会把木纹底板和唱臂一起转起来。
+private const val DECK_VINYL_FRACTION = 0.84f   // 唱片直径 / 面板边长(= 2 * DISK_R)
+private const val DECK_PIVOT_X = 0.900f         // 唱臂枢轴在面板图上的归一化坐标
+private const val DECK_PIVOT_Y = 0.130f
+private const val ARM_SWEEP_DEG = 31.47f        // 曲首→曲尾唱臂扫过的角度
+private const val ARM_LIFT_DEG = 20f            // 暂停时唱臂抬起角度
+
+/** 唱针位置:严格按进度走(20 分钟的歌走 20 分钟),不做封顶。 */
+private fun armSlide(posMs: Long, durMs: Long): Float =
+    if (durMs > 0L) (posMs.toFloat() / durMs).coerceIn(0f, 1f) else 0f
+
 @Composable
 private fun AlbumCover(
     displayUri: Uri?,
@@ -1895,7 +1929,8 @@ private fun AlbumCover(
     isAlbumArtLoading: Boolean,
     networkAlbumArtUrl: String?,
     requestSize: Int = 300,
-    contentScale: ContentScale = ContentScale.Crop
+    contentScale: ContentScale = ContentScale.Crop,
+    progress: Float = 0f
 ) {
     val context = LocalContext.current
     // 缓存最后成功加载的封面，切歌时用旧封面过渡，避免闪黑胶
@@ -1931,6 +1966,7 @@ private fun AlbumCover(
                 RotatingVinyl(
                     isPlaying = isPlaying,
                     isLoading = isAlbumArtLoading && networkAlbumArtUrl == null,
+                    progress = progress,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -1943,6 +1979,7 @@ private fun AlbumCover(
             RotatingVinyl(
                 isPlaying = isPlaying,
                 isLoading = isAlbumArtLoading && networkAlbumArtUrl == null,
+                progress = progress,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1950,6 +1987,7 @@ private fun AlbumCover(
         RotatingVinyl(
             isPlaying = isPlaying,
             isLoading = isAlbumArtLoading && networkAlbumArtUrl == null,
+            progress = progress,
             modifier = Modifier.fillMaxSize()
         )
     }
@@ -1959,6 +1997,7 @@ private fun AlbumCover(
 private fun RotatingVinyl(
     isPlaying: Boolean,
     isLoading: Boolean = false,
+    progress: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     var rotation by remember { mutableFloatStateOf(0f) }
@@ -1972,14 +2011,41 @@ private fun RotatingVinyl(
             }
         }
     }
+    // 唱臂:暂停抬起、播放落下(250ms),并按播放进度从外圈扫向内圈
+    val armLift by animateFloatAsState(if (isPlaying) 0f else 1f, tween(250), label = "armLift")
+    val armAngle = ARM_SWEEP_DEG * progress.coerceIn(0f, 1f) - ARM_LIFT_DEG * armLift
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    // 三层共用一个正方形基准,否则非正方形容器里会错位
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
         Image(
-            painter = painterResource(id = R.drawable.disk),
-            contentDescription = "默认唱片",
+            painter = painterResource(id = R.drawable.deck),
+            contentDescription = "默认唱机",
+            modifier = Modifier.size(side).align(Alignment.Center),
+            contentScale = ContentScale.Fit
+        )
+        Image(
+            painter = painterResource(id = R.drawable.vinyl),
+            contentDescription = "唱片",
             modifier = Modifier
-                .fillMaxSize()
+                .size(side * DECK_VINYL_FRACTION)
+                .align(Alignment.Center)
                 .rotate(rotation),
+            contentScale = ContentScale.Fit
+        )
+        Image(
+            painter = painterResource(id = R.drawable.arm),
+            contentDescription = "唱臂",
+            // arm.png 把枢轴画在图正中心,所以先把图中心对齐到面板上的枢轴,
+            // 再绕自身中心旋转 —— 等价于绕枢轴转(直接 rotate 会让转轴本身打转)。
+            modifier = Modifier
+                .size(side)
+                .align(Alignment.Center)
+                .offset(
+                    x = ((DECK_PIVOT_X - 0.5f) * side.value).dp,
+                    y = ((DECK_PIVOT_Y - 0.5f) * side.value).dp
+                )
+                .rotate(armAngle),
             contentScale = ContentScale.Fit
         )
         if (isLoading) {
@@ -2023,6 +2089,7 @@ private fun NormalModeAlbumInfoRow(
     song: Song?,
     isPlaying: Boolean,
     currentPosition: Long,
+    duration: Long = 0L,
     playerTheme: PlayerTheme,
     lyricsResult: LyricsResult,
     networkAlbumArtUrl: String?,
@@ -2110,7 +2177,8 @@ private fun NormalModeAlbumInfoRow(
                                 displayUri = prevUri,
                                 isPlaying = isPlaying,
                                 isAlbumArtLoading = isAlbumArtLoading,
-                                networkAlbumArtUrl = networkAlbumArtUrl
+                                networkAlbumArtUrl = networkAlbumArtUrl,
+                                progress = armSlide(currentPosition, duration)
                             )
                         }
                     }
@@ -2130,7 +2198,8 @@ private fun NormalModeAlbumInfoRow(
                                 displayUri = currentUri,
                                 isPlaying = isPlaying,
                                 isAlbumArtLoading = isAlbumArtLoading,
-                                networkAlbumArtUrl = networkAlbumArtUrl
+                                networkAlbumArtUrl = networkAlbumArtUrl,
+                                progress = armSlide(currentPosition, duration)
                             )
                         }
                     }

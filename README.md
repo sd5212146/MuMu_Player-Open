@@ -8,7 +8,7 @@ H700 / MIYOO 版核心是设备上已有的 `mpv`（JSON IPC 控制播放），�
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
 Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer），源码在 [`android/`](android/README.md)。
 
-> 当前版本：H700 `v0.3.15` / MIYOO `v0.3.15M`，更新日志见 [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt)；Android 版 `v1.2.66`，说明见 [`android/README.md`](android/README.md)。
+> 当前版本：三端统一 `v1.0.12`（H700 / MIYOO / Android，不再加后缀），更新日志见 [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt)；Android 版说明见 [`android/README.md`](android/README.md)。
 
 <p align="center"><b>中文</b> | <a href="#english">English</a></p>
 
@@ -29,16 +29,16 @@ Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer）�
 
 ## 下载与安装
 
-发布包在本仓库 [`Dev/release/`](Dev/release/)：
+发布包在本仓库 [`Dev/release/`](Dev/release/)，也可从 [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) 下载：
 
 | 机型 | 发布包 | 安装 |
 | --- | --- | --- |
 | ANBERNIC RG34XX-SP（H700） | `MuMuPlayer-H700 v<版本>.zip` | 解压到 **TF 卡根目录**，得到 `Roms/APPS/mu_music/`、`Roms/APPS/MuMuPlayer.sh`、`Roms/APPS/Imgs/MuMuPlayer.png`，回到启动器菜单进入 “MuMuPlayer” |
-| MIYOO Flip 355 | `MuMuPlayer-MIYOO v<版本>M.zip` | 解压到 **SD 卡根目录**，得到 `App/MuMuPlayer/`（含 `launch.sh` / `config.json` / `icon.png`），启动器（RApp/dmenu）里出现 “MuMuPlayer” |
-| Android（Android 9+，适配 RG Rotate） | `MuMuPlayer-Android v1.2.66.apk` | 直接安装 APK 到安卓设备（RG Rotate 旋转方屏适配，其他安卓设备同样可用）；源码与构建说明见 [`android/README.md`](android/README.md) |
+| MIYOO Flip 355 | `MuMuPlayer-MIYOO v<版本>.zip` | 解压到 **SD 卡根目录**，得到 `App/MuMuPlayer/`（含 `launch.sh` / `config.json` / `icon.png`），启动器（RApp/dmenu）里出现 “MuMuPlayer” |
+| Android（Android 9+，适配 RG Rotate） | `MuMuPlayer-Android v<版本>.zip` | 解压得到 apk + `Readme.txt` + `Updata.txt` + `LICENSE`，把 apk 装到安卓设备（RG Rotate 旋转方屏适配，其他安卓设备同样可用）；源码与构建说明见 [`android/README.md`](android/README.md) |
 
 - 每个包里都带 `Readme.txt`（安装 / 按键 / 功能）与 `Updata.txt`（更新日志）。
-- 也可以在 [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) 页直接下载（每个版本两个 release：`vX.Y.Z` 给 H700，`vX.Y.ZM` 给 MIYOO）。
+- 也可以在 [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) 页直接下载（每个版本一个 release `vX.Y.Z`，带 H700 / MIYOO / Android 三个包）。
 - 音乐放到默认扫描目录（H700：`/mnt/mmc` 下 `music` / `Music`；MIYOO：`/mnt/sdcard/music`），进音乐库会自动扫描。
 - MIYOO 版依赖设备上的 pyui Python 3.10（PIL + PySDL2）与 `/mnt/sdcard/Emu/MPV/mpv`。
 
@@ -148,7 +148,7 @@ An open-source music player for retro handhelds — currently supporting **ANBER
 On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
 The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
 
-> Current versions: H700 `v0.3.15` / MIYOO `v0.3.15M`; for the changelog see [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt). Android edition: `v1.2.66`, see [`android/README.md`](android/README.md).
+> Current version: `v1.0.12`, unified across all three editions (H700 / MIYOO / Android, no suffix); for the changelog see [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt). Android edition notes: [`android/README.md`](android/README.md).
 
 ## Features
 
@@ -165,16 +165,16 @@ The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / Exo
 
 ## Download & Install
 
-Release packages live in [`Dev/release/`](Dev/release/) of this repository:
+Release packages live in [`Dev/release/`](Dev/release/) of this repository, and are also attached to [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases):
 
 | Device | Package | Install |
 | --- | --- | --- |
 | ANBERNIC RG34XX-SP (H700) | `MuMuPlayer-H700 v<version>.zip` | Unzip to the **root of the TF card** → `Roms/APPS/mu_music/`, `Roms/APPS/MuMuPlayer.sh`, `Roms/APPS/Imgs/MuMuPlayer.png`; then pick “MuMuPlayer” in the launcher menu |
-| MIYOO Flip 355 | `MuMuPlayer-MIYOO v<version>M.zip` | Unzip to the **root of the SD card** → `App/MuMuPlayer/` (`launch.sh` / `config.json` / `icon.png`); “MuMuPlayer” appears in the launcher (RApp/dmenu) |
-| Android (Android 9+, tuned for RG Rotate) | `MuMuPlayer-Android v1.2.66.apk` | Install the APK on Android devices (tuned for the RG Rotate rotating square screen, also works on other Android devices); source and build notes in [`android/README.md`](android/README.md) |
+| MIYOO Flip 355 | `MuMuPlayer-MIYOO v<version>.zip` | Unzip to the **root of the SD card** → `App/MuMuPlayer/` (`launch.sh` / `config.json` / `icon.png`); “MuMuPlayer” appears in the launcher (RApp/dmenu) |
+| Android (Android 9+, tuned for RG Rotate) | `MuMuPlayer-Android v<version>.zip` | Unzip to get the APK plus `Readme.txt` / `Updata.txt` / `LICENSE`, then install the APK (tuned for the RG Rotate rotating square screen, also works on other Android devices); source and build notes in [`android/README.md`](android/README.md) |
 
 - Every package bundles `Readme.txt` (install / controls / features) and `Updata.txt` (changelog).
-- You can also download directly from the [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) page (two releases per version: `vX.Y.Z` for H700, `vX.Y.ZM` for MIYOO).
+- You can also download directly from the [GitHub Releases](https://github.com/sd5212146/MuMu_Player-Open/releases) page (one release per version, `vX.Y.Z`, carrying the H700 / MIYOO / Android packages).
 - Put music in the default scan directories (H700: `music` / `Music` under `/mnt/mmc`; MIYOO: `/mnt/sdcard/music`) — the library auto-scans on entry.
 - The MIYOO build relies on the device's pyui Python 3.10 (PIL + PySDL2) and `/mnt/sdcard/Emu/MPV/mpv`.
 
