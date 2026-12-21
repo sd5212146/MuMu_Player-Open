@@ -15,6 +15,9 @@ param(
     [switch]$ReplaceAssets
 )
 $ErrorActionPreference = 'Stop'
+# curl 输出是 UTF-8,PS 5.1 控制台默认按 ANSI(GBK) 解码:中文会变乱码,
+# 而且 GBK 双字节会吞掉后面 JSON 转义的 `\`,导致 ConvertFrom-Json 直接报错。
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 $devRoot  = Split-Path -Parent $PSScriptRoot
 $projRoot = Split-Path -Parent $devRoot
 $relDir   = Join-Path $devRoot 'release'
@@ -131,10 +134,16 @@ try {
             [IO.File]::WriteAllText($jf, $payload, (New-Object System.Text.UTF8Encoding($false)))
             $resp = Invoke-Curl @('-X', 'POST', '-H', 'Content-Type: application/json', '--data-binary', "@$jf", "$api/releases")
             Remove-Item $jf -Force -ErrorAction SilentlyContinue
-            try { $rj = $resp | ConvertFrom-Json } catch { throw "bad create response: $resp" }
-            if (-not $rj.id) { throw "create release failed: $resp" }
+            try { $rj = $resp | ConvertFrom-Json } catch { $rj = $null }
+            if (-not $rj -or -not $rj.id) {
+                # POST 可能已经成功了只是响应没解下来(重复跑会撞 "already exists"),
+                # 回查一次 tag 拿 id,别在这里断掉。
+                $back = Invoke-Curl @("$api/releases/tags/$($it.tag)")
+                try { $rj = $back | ConvertFrom-Json } catch { $rj = $null }
+            }
+            if (-not $rj -or -not $rj.id) { throw "create release failed: $resp" }
             $relId = [long]$rj.id
-            Write-Output ("release {0} created: id={1} html={2}" -f $it.tag, $relId, $rj.html_url)
+            Write-Output ("release {0} ready: id={1} html={2}" -f $it.tag, $relId, $rj.html_url)
         }
 
         $enc = [Uri]::EscapeDataString((Split-Path $it.zip -Leaf))
