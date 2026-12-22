@@ -453,6 +453,18 @@ class MpvPlayer:
         v = self._cmd("get_property", "volume", timeout=timeout)
         return int(v) if isinstance(v, (int, float)) else self.volume
 
+    def set_mute(self, val):
+        """整机静音开关(与 volume 独立,不会被音量看门狗覆盖)。
+        MIYOO 用它在系统音量归零时压掉输出:0 档系统是把 ALSA 的
+        `Playback Path` 切成 OFF,而通道一关耳机线就浮空出电流声 ——
+        静音必须做在我们这一侧。见 ui/app.py:_fix_zero_output。
+        返回是否真的写进去(调用方靠它决定要不要接着打开通路,否则会变成漏音)。"""
+        ok, _ = self._cmd_ok("set_property", "mute", bool(val), timeout=0.6)
+        return ok
+
+    def is_muted(self, timeout=0.3):
+        return bool(self._cmd("get_property", "mute", timeout=timeout))
+
     def set_speed(self, spd):
         self._cmd("set_property", "speed", float(spd))
 

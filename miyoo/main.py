@@ -65,9 +65,10 @@ def main():
             pass
         a._cleanup()
         sys.exit(3)
-    logger.log("显示就绪 input=%s vol_in=%s mpv=%s" % (
+    logger.log("显示就绪 input=%s vol_in=%s hp_det=%s mpv=%s" % (
         a.input.device_path if a.input else None,
         getattr(a.input, "vol_path", None) if a.input else None,
+        getattr(a, "_hpdet_node", None),
         a.player.alive() if a.player else None))
     try:
         a.run()

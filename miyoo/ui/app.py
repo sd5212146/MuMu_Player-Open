@@ -266,15 +266,64 @@ def tname(t):
     return t["name"]
 
 
-def _amixer_value(rows):
-    """从 `amixer contents` 控制头后面的几行里取 `: values=N`。"""
-    for s in rows:
-        s = s.strip()
-        if s.startswith(": values="):
+def _amixer_block_value(lines, start):
+    """取 lines[start](控制头行)所属那一段的 `: values=N`。
+    要跨过 ENUMERATED 控制的那串 `; Item #n '...'` 才行 ——
+    `Playback Path` 有 11 个候选,值在第 14 行(设备实测)。"""
+    for s in lines[start + 1:]:
+        st = s.strip()
+        if st.startswith("numid="):
+            break
+        if st.startswith(": values="):
             try:
-                return int(s[len(": values="):].split(",")[0])
+                return int(st[len(": values="):].split(",")[0])
             except ValueError:
                 return None
+    return None
+
+
+# 耳机检测脚在设备树里的位置。这台机器的插入上报**不走内核 jack/extcon 框架**
+# (实测插拔时 extcon 恒为 0、input 层一个事件都没有),而是厂商程序
+# (MainUI / keymon)自己轮询这根 GPIO 再改混音器。
+HP_DET_PINS = "/sys/firmware/devicetree/base/pinctrl/headphone/hp-det/rockchip,pins"
+
+
+def _find_hp_det_node():
+    """找耳机检测脚的 sysfs 读数节点,找不到返回 None。
+    `rockchip,pins` 是大端 u32 数组:[0]=bank、[1]=pin、[2]=function、[3]=配置节点 phandle;
+    本 SoC 每组 gpio 的 base = bank*32 → 脚号 = bank*32 + pin。
+    本机实测字节 `00000004 00000016 00000000 00000109` → bank=4、pin=22 → **gpio150**。
+    (坑:第二项是裸的 22,不是 `(pin<<8)|func`;为防不同固件写法不一,两种都试)
+    只读已经 export 好的节点(厂商程序开机就导出了),不去自己 export ——
+    免得给系统留个副作用。实测:**0 = 耳机插着,1 = 拔出**。"""
+    try:
+        with open(HP_DET_PINS, "rb") as f:
+            raw = f.read()
+        if len(raw) < 8:
+            return None
+        base = int.from_bytes(raw[0:4], "big") * 32
+        second = int.from_bytes(raw[4:8], "big")
+        for cand in (second, second >> 8):
+            node = "/sys/class/gpio/gpio%d/value" % (base + cand)
+            if cand and os.path.exists(node):
+                return node
+    except OSError:
+        pass
+    return None
+
+
+def _hp_det_in(node):
+    """读检测脚判耳机在不在:True=插着 False=没插 None=读不到。
+    注意极性(设备实测):电平 0 才代表插着。"""
+    try:
+        with open(node) as f:
+            v = f.read().strip()
+    except OSError:
+        return None
+    if v == "0":
+        return True
+    if v == "1":
+        return False
     return None
 
 
@@ -381,6 +430,13 @@ class App:
         self._sysvol = None          # 上次读到的系统主音量
         self._sysvol_t = 0.0
         self._sysvol_pending = 0.0   # 按键后延迟读系统音量的时刻
+        # 0 档电流声的对策状态(见 _fix_zero_output):通路 + 静音接管
+        self._syspath = None         # 上次读到的 Playback Path(0=OFF 2=喇叭 3=耳机)
+        self._last_path = 0          # 最后一次看到的"非 OFF"通路,恢复时写回它
+        self._zero_fix = False       # 正在用"通路保持 + mpv 静音"代替系统的关通路
+        self._path_t = 0.0           # 定期核对通路的时刻
+        # 耳机检测脚(gpio150,0=插着):有它就不用猜 0 档该恢复成哪一路
+        self._hpdet_node = _find_hp_det_node()
         self.cover_angle = 0
         self._slide_t = 0.0          # 切歌封面动画起始时刻(0 = 无动画)
         self._slide_dir = 1          # 1=下一曲(从右滑入) -1=上一曲(从左滑入)
@@ -444,6 +500,7 @@ class App:
             else:
                 # 把上次保存的均衡器曲线装回滤镜链(mpv 不记得 af)
                 self._apply_eq()
+                self._apply_zero_mute()
 
         self._restore_state()
 
@@ -882,8 +939,13 @@ class App:
 
     # ---- 机身音量键(MIYOO 与 H700 不同) ----
     SPK_CTRL_NAME = "SPK Volume"
+    PATH_CTRL_NAME = "Playback Path"
     SYSVOL_DELAY = 0.25          # 等 keymon 把新值写进 ALSA 再读
     SYSVOL_TTL = 1.5             # 系统音量读数缓存时长
+    PATH_POLL_T = 2.0            # 定期核对输出通路的间隔(低性能模式翻倍)
+    PATH_OFF = 0                 # Playback Path 的 OFF(实测本机候选表第 0 项)
+    PATH_SPEAKER = 2             # SPK
+    PATH_HEADPHONE = 3           # HP
 
     def _volume_key(self, delta):
         """机身音量 +/−。
@@ -893,6 +955,42 @@ class App:
         延迟读一次系统主音量并弹提示。"""
         self._sysvol = None           # 作废缓存,下一次读到的是新值
         self._sysvol_pending = time.time() + self.SYSVOL_DELAY
+        # 注:这里**不能**抢在按键瞬间先写一次通路 —— keymon 几乎同时也会写,
+        # 两次“关→开”切换就是用户听到的那两声刺啦。只留 0.25s 后的例行核对。
+
+    def _read_mixer(self, force=False):
+        """一次 `amixer contents` 同时读回系统音量与输出通路。
+        合成一个调用是因为两者每次都要看(0 档判断需要 volume+path 两个数),
+        跑一次 ~10ms。成功 True(结果在 _sysvol/_syspath),失败 False。"""
+        now = time.time()
+        if not force and self._sysvol is not None \
+                and now - self._sysvol_t < self.SYSVOL_TTL:
+            return True
+        try:
+            import subprocess
+            out = subprocess.run(["amixer", "contents"], capture_output=True,
+                                 text=True, timeout=3).stdout
+        except Exception as e:
+            logger.error("读 ALSA 状态失败", e)
+            return False
+        lines = out.splitlines()
+        vol = path = None
+        for i, ln in enumerate(lines):
+            if not ln.startswith("numid="):
+                continue
+            if self.SPK_CTRL_NAME in ln or ln.startswith("numid=5,"):
+                vol = _amixer_block_value(lines, i)
+            elif self.PATH_CTRL_NAME in ln or ln.startswith("numid=2,"):
+                path = _amixer_block_value(lines, i)
+            if vol is not None and path is not None:
+                break
+        if vol is None:
+            return False
+        self._sysvol = max(0, min(100, vol))
+        self._sysvol_t = now
+        if path is not None:
+            self._syspath = path
+        return True
 
     def _sys_volume(self):
         """读 ALSA 主音量(0-100)。拿不到就返回 None,不编一个假数字。
@@ -900,27 +998,104 @@ class App:
             numid=5,iface=MIXER,name='SPK Volume'
               ; type=INTEGER,access=rw------,values=1,min=0,max=100,step=0
               : values=95
-        先按名字找,找不到再退回 numid=5。实测跑一次 ~10ms,且只在按键后读。"""
-        if self._sysvol is not None and time.time() - self._sysvol_t < self.SYSVOL_TTL:
-            return self._sysvol
+        先按名字找,找不到再退回 numid=5。读数顺带把通路一起拿(见 _read_mixer)。"""
+        return self._sysvol if self._read_mixer() else None
+
+    def _amixer_set(self, name, value):
+        """写 ALSA 控制(本机 root 可直接写)。按控制名写,不写死 numid
+        (换固件编号可能变);越界值会被 amixer 静默截断到最大项,所以调用方
+        必须只传已知合法的档位。"""
         try:
             import subprocess
-            out = subprocess.run(["amixer", "contents"], capture_output=True,
-                                 text=True, timeout=3).stdout
+            r = subprocess.run(["amixer", "cset", "name='%s'" % name, str(value)],
+                               capture_output=True, text=True, timeout=3)
+            return r.returncode == 0
         except Exception as e:
-            logger.error("读系统音量失败", e)
-            return None
-        lines = out.splitlines()
-        for key in ("name='%s'" % self.SPK_CTRL_NAME, "numid=5,"):
-            for i, ln in enumerate(lines):
-                if key not in ln:
-                    continue
-                v = _amixer_value(lines[i + 1:i + 4])
-                if v is not None:
-                    self._sysvol = max(0, min(100, v))
-                    self._sysvol_t = time.time()
-                    return self._sysvol
-        return None
+            logger.error("写 ALSA 控制失败", e)
+            return False
+
+    def _zero_target_path(self):
+        """0 档该把通路恢复成哪一路。
+        优先读耳机检测脚(本机 gpio150,插着=0)—— 比"上次通路"硬,因为它不受
+        keymon 什么时候写的 OFF 影响;脚读不到才沿用最后一次非 OFF 的通路,
+        连这个也没有(开机就是 0 档)就退成喇叭 —— 写错路的代价只是听一下音量键,比噪声轻。"""
+        in_hp = _hp_det_in(self._hpdet_node) if self._hpdet_node else None
+        if in_hp:
+            return self.PATH_HEADPHONE, "检测脚=插着"
+        if in_hp is False:
+            return self.PATH_SPEAKER, "检测脚=拔出"
+        return (self._last_path or self.PATH_SPEAKER), "沿用上次通路"
+
+    def _fix_zero_output(self, vol):
+        """0 档电流声的对策(只在插耳机时接管)。
+        设备实测(6 组 A/B):机身音量按到 0 时 keymon 不是把增益压到 0,而是
+        `amixer cset numid=2 0` 把 Playback Path 整个切成 OFF;通道一断,耳机那根线
+        就浮空,喇叭开关/耳机开关都断掉照样响 —— 而播放器静音、停止推数据都治不了,
+        只有"通路保持开着"才干净(所以必须靠静音来保证 0 档听不见)。
+        但"开着通路"在外放侧有副作用(0 增益并不静音),所以插没插耳机由
+        检测脚(_zero_target_path 里读)决定:没插 → 不接管,并交回系统的 OFF。"""
+        if not self.use_player:
+            return
+        if vol is None or self._syspath is None:
+            return
+        if vol > 0:
+            if self._syspath != self.PATH_OFF:
+                self._last_path = self._syspath
+            if self._zero_fix:
+                self._zero_fix = False
+                if self.player and self.player.alive():
+                    self.player.set_mute(False)
+                logger.log("离开 0 档 → 解除静音")
+            return
+        # 到这一步是 0 档。先看耳机在不在:**外放原本就是好的**(0 档真静音、无噪声),
+        # 只有接耳机时“关通道”才会浮空出电流声 —— 所以没插耳机就不该接管,
+        # 还要把之前接管留下的“通路开着”交回系统原本的 OFF(用户反馈的
+        # “从 4% 按到 0% 音量往上跳”就是接管到外放路上漏出来的)。
+        in_hp = _hp_det_in(self._hpdet_node) if self._hpdet_node else None
+        if in_hp is False:
+            if self._syspath != self.PATH_OFF:
+                self._amixer_set(self.PATH_CTRL_NAME, self.PATH_OFF)
+            if self._zero_fix:
+                self._zero_fix = False
+                if self.player and self.player.alive():
+                    self.player.set_mute(False)
+                logger.log("0 档且没插耳机 → 交回系统原本的静音")
+            return
+        # 0 档:通路必须开着,否则耳机出电流声。
+        # 顺序重要:**先静音、再开通路**。反过来会漏出一小下声音 ——
+        # 实测“通路开着 + SPK Volume=0”并不等于静音(用户反馈的
+        # “从 4% 按到 0% 音量往上跳一下”就是这个漏出来的)。
+        if not self._zero_fix:
+            if self.player and self.player.alive() and not self.player.set_mute(True):
+                logger.log("0 档:静音没写进去,本轮不动通路(否则会漏音)")
+                return
+            self._zero_fix = True
+            logger.log("0 档 → 播放器静音 + 通路保持(消电流声)")
+        if self._syspath == self.PATH_OFF:
+            target, why = self._zero_target_path()
+            if not self._amixer_set(self.PATH_CTRL_NAME, target):
+                return
+            logger.log("0 档:通路被系统关成 OFF 会出电流声 → 恢复为 %d(%s)" % (target, why))
+        else:
+            self._last_path = self._syspath
+
+    def _apply_zero_mute(self):
+        """mpv 是新进程时(启动/待机重启)把静音状态补回去。"""
+        if self._zero_fix and self.player and self.player.alive():
+            self.player.set_mute(True)
+
+    def _watch_output(self, now):
+        """定期核对输出通路。
+        机身音量键只是 keymon 的一条路径:在启动器里改音量、待机前后被重置、
+        或 App 错过按键时,0 档照样会出现,所以不能只在按键后读。"""
+        if not self.use_player:
+            return
+        gap = self.PATH_POLL_T * (2 if self.settings.get("low_perf", False) else 1)
+        if now - self._path_t < gap:
+            return
+        self._path_t = now
+        if self._read_mixer(force=True):
+            self._fix_zero_output(self._sysvol)
 
     def _watch_sys_volume(self, now):
         """按键后延迟一点再读系统音量,给 keymon 留出写 ALSA 的时间。
@@ -934,6 +1109,8 @@ class App:
             logger.log("系统音量读不到,本轮不弹提示")
             return
         self._toast(tr("音量 %d%%", vol_percent(v)), 1.2)
+        # 同一批读数顺手把 0 档的通路/静音管好(不等下一个轮询周期)
+        self._fix_zero_output(v)
         # “音量降到 0 自动暂停”这条设置对系统音量同样适用
         if v == 0 and self.settings.get("vol_zero_pause", False) \
                 and self.player and self.player.alive():
@@ -1378,6 +1555,7 @@ class App:
                 self._fade_to = None
         self._watch_volume(now)
         self._watch_sys_volume(now)
+        self._watch_output(now)
         # 切歌后推迟的联网/元数据动作(避开起播瞬间的 CPU 尖峰)
         if self._kick_at and now >= self._kick_at:
             self._kick_at = 0.0
@@ -2556,7 +2734,7 @@ class App:
     # 每个期限里补回去,否则看门狗会把“睡了半小时”当成播放停滞/超时。
     _SHIFT_T = ("_boot_t", "_loaded_at", "_stall_t", "_kick_at",
                 "_lyric_t", "_state_t", "_fade_t", "_f_t", "_hb_t",
-                "_sysvol_pending", "_sysvol_t",
+                "_sysvol_pending", "_sysvol_t", "_path_t",
                 "_hb_log_t",
                 "_last_scan", "status_until")
 
@@ -2582,6 +2760,7 @@ class App:
                 self.player.start(gapless=bool(self.settings.get("gapless", False)))
                 # 重启出来的 mpv 用的是 player.volume 基线,顺手钉回设置值
                 self.player.set_volume(int(self.settings.get("volume", 70)))
+                self._apply_zero_mute()
                 self._apply_eq()
             except Exception as e:
                 logger.error("重启 mpv 失败", e)

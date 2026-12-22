@@ -635,6 +635,8 @@ try:
             self.seeks = []
             self.paused = None
             self.loaded = None
+            self.mute = None
+            self.volume = 70
         def alive(self):
             return True
         def idle(self):
@@ -670,6 +672,11 @@ try:
                 self.volume = v
         def get_volume(self, timeout=0.4):
             return getattr(self, "vol", getattr(self, "volume", 70))
+        def set_mute(self, v):
+            self.mute = bool(v)
+            return True          # 返回写成功,否则 _fix_zero_output 会不敢开通路
+        def is_muted(self, timeout=0.3):
+            return bool(self.mute)
         def apply_equalizer(self, c):
             return True
         def toggle(self):
@@ -715,6 +722,124 @@ try:
         "第一级必须是原位 seek,实际 %s" % a.player.seeks
     print("   停滞看门狗 OK(倒退不误判 / _seek 重排基线 / 第一级 seek)")
     a.player = _real_player
+
+    # ---- 0 档电流声对策 ----
+    # 设备实测:keymon 在音量按到 0 时不是压增益,而是 `amixer cset numid=2 0`
+    # 把 Playback Path 关成 OFF;通道一断耳机线就浮空出电流声(静音/关开关都治不了,
+    # 只有通路保持开着才干净)。所以 App 要写回通路 + 用 mpv 静音保证 0 档听不见。
+    _real_up, _real_wr = a.use_player, a._amixer_set
+    _real_hp = a._hpdet_node
+    _writes = []
+    a.use_player = True
+    a._hpdet_node = None          # 本段先验"沿用上次通路"这条路,把检测脚屏蔽掉
+    a._amixer_set = lambda name, val: (_writes.append((name, val)), True)[1]
+    a.player = _FP()
+    a._sysvol, a._syspath, a._zero_fix, a._last_path = 40, 3, False, 0
+    a._fix_zero_output(40)
+    assert a._last_path == 3 and not _writes and a.player.mute is None \
+        and not a._zero_fix, "非 0 档不该动通路也不该静音"
+    # 按到 0(keymon 已把通路关成 OFF)→ 写回耳机那一路 + 静音
+    a._syspath = appmod.App.PATH_OFF
+    a._fix_zero_output(0)
+    assert _writes == [(a.PATH_CTRL_NAME, 3)], "0 档没把通路写回: %s" % _writes
+    assert a.player.mute is True and a._zero_fix, "0 档没静音(听感还是 0% 静音)"
+    # 停在 0 档又按一次(系统再关一次)→ 重写通路,不重复报静音
+    _writes[:] = []
+    a._syspath = appmod.App.PATH_OFF
+    a._fix_zero_output(0)
+    assert _writes == [(a.PATH_CTRL_NAME, 3)], "重复 0 档没重写通路: %s" % _writes
+    # 离开 0 档:解除静音;拔了耳机改走喇叭 → 基线跟着换
+    a._syspath = 2
+    a._fix_zero_output(25)
+    assert a.player.mute is False and not a._zero_fix, "离开 0 档没解除静音"
+    assert a._last_path == 2, "通路基线没更新: %s" % a._last_path
+    _writes[:] = []
+    a._syspath = appmod.App.PATH_OFF
+    a._fix_zero_output(0)
+    assert _writes[-1] == (a.PATH_CTRL_NAME, 2), \
+        "拔耳机后该恢复成喇叭那一路: %s" % _writes
+    # 从没见过非 OFF 通路时(刚开机就是 0 档)回退到喇叭,不能写非法值
+    a._last_path = 0
+    a._zero_fix = False
+    a._syspath = appmod.App.PATH_OFF
+    a.player = _FP()
+    _writes[:] = []
+    a._fix_zero_output(0)
+    assert _writes and _writes[-1][1] in (2, 3), "无基线时写了非法通路: %s" % _writes
+    # 检测脚决定一切:临时文件冒充 gpio value(0=插着、1=拔出)
+    hpfile = "/tmp/mu_test_hpval"
+    a._hpdet_node = hpfile
+    # 插着:0 档恢复成耳机那一路(故意给相反基线,验证以脚为准)
+    with open(hpfile, "w") as _hf:
+        _hf.write("0\n")
+    a._zero_fix = False
+    a._last_path = 2
+    _writes[:] = []
+    a.player = _FP()
+    a._syspath = appmod.App.PATH_OFF
+    a._fix_zero_output(0)
+    assert _writes[-1] == (a.PATH_CTRL_NAME, a.PATH_HEADPHONE), \
+        "插着耳机时没恢复成 HP 路: %s" % _writes
+    # 没插耳机:外放原本就是好的 → 通路已经是 OFF,什么也不该写
+    with open(hpfile, "w") as _hf:
+        _hf.write("1\n")
+    a._zero_fix = False
+    _writes[:] = []
+    a.player = _FP()
+    a._syspath = appmod.App.PATH_OFF
+    a._fix_zero_output(0)
+    assert not _writes and not a._zero_fix and a.player.mute is None, \
+        "没插耳机时不该接管: %s" % _writes
+    # 没插耳机但通路还开着(上轮接管遗留)→ 交回系统的 OFF + 解除静音
+    a._zero_fix = True
+    a.player.mute = True
+    _writes[:] = []
+    a._syspath = a.PATH_SPEAKER
+    a._fix_zero_output(0)
+    assert _writes == [(a.PATH_CTRL_NAME, a.PATH_OFF)], \
+        "没插耳机时应把通路交回 OFF: %s" % _writes
+    assert a.player.mute is False and not a._zero_fix, "交回系统时没解除静音"
+    os.remove(hpfile)
+    a._hpdet_node = None          # 脚读不到 → 回到沿用基线
+    a._last_path = 3
+    a._zero_fix = False
+    _writes[:] = []
+    a._syspath = appmod.App.PATH_OFF
+    a._fix_zero_output(0)
+    assert _writes[-1] == (a.PATH_CTRL_NAME, 3), "脚读不到时没退回基线: %s" % _writes
+    # 本机硬件事实:检测脚应能自动定位到已导出的 gpio 节点并读到 0/1
+    _node = appmod._find_hp_det_node()
+    assert _node and appmod._hp_det_in(_node) in (True, False), \
+        "耳机检测脚定位失败: %s" % _node
+    print("   耳机检测脚 OK(定位 %s,当前=%s)" % (_node, appmod._hp_det_in(_node)))
+    # 按键瞬间不再抢写通路(会与 keymon 那一写撞成两次“关→开”= 两声刺啦)
+    a._zero_fix = True
+    a._last_path = 3
+    _writes[:] = []
+    a._volume_key(-5)
+    assert not _writes, "按键瞬间不应该是我们写通路: %s" % _writes
+    assert a._sysvol_pending > time.time(), "按键后没排上例行复读"
+    # 顺序要求:静音没成功就不能开通路(否则会变成漏音)
+    _real_mute = a.player.set_mute
+    a.player.set_mute = lambda v: False
+    a._zero_fix = False
+    _writes[:] = []
+    a._syspath = appmod.App.PATH_OFF
+    a._fix_zero_output(0)
+    assert not _writes and not a._zero_fix, "静音失败还去开通路: %s" % _writes
+    a.player.set_mute = _real_mute
+    # 静音成功后:先静音再开通路,且开通路只写一次
+    a._zero_fix = False
+    _writes[:] = []
+    a.player.mute = None
+    a._syspath = appmod.App.PATH_OFF
+    a._last_path = 3
+    a._fix_zero_output(0)
+    assert a.player.mute is True and _writes == [(a.PATH_CTRL_NAME, 3)], \
+        "0 档没做到先静音再开通路: mute=%s writes=%s" % (a.player.mute, _writes)
+    a.use_player, a._amixer_set, a.player, a._hpdet_node = \
+        _real_up, _real_wr, _real_player, _real_hp
+    print("   0 档通路对策 OK(仅插耳机时接管/先静音再开通路/外放交回系统/静音失败不乱开)")
 
     # ---- 清理路径不留背光/闩锁 ----
     a._cleanup()

@@ -10,8 +10,8 @@ import subprocess
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 APP_NAME = "MuMuPlayer"
-# MIYOO 移植版基号与 H700/安卓统一,不再加 M 后缀(用户 2026-12-21 定)
-VERSION = "1.0.12"
+# MIYOO 移植版基号与 H700/安卓统一;2026-12-22 用户定加 a 后缀(0 档耳机电流声修复版)
+VERSION = "1.0.12a"
 APP_VERSION = VERSION
 LOGO_FILE = os.path.join(APP_DIR, "logo.png")
 # 无封面时的唱片占位图(与安卓 drawable/disk.png 同源,由 Dev/tools/gen_vinyl.py 生成)
