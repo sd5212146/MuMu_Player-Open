@@ -83,9 +83,11 @@ $instG = '解压 `MuMuPlayer-GW v'   + $vG + '.zip` 到 SD 卡根目录(得到 `
 $instM = '解压 `MuMuPlayer-MIYOO v' + $vM + '.zip` 到 SD 卡根目录(得到 `App/MuMuPlayer/`),启动器(RApp/dmenu)里出现 "MuMuPlayer"。'
 
 $miyooSection = if ($hotfixMiyoo) { "" } else { "### MIYOO Flip 355`n$instM`n`n" }
+# 热修时基号 release 里仍挂着 MIYOO 的旧包,正文里点一句免得认错版本
+$miyooNote = if ($hotfixMiyoo) { "> MIYOO 请去 **v$vM**(热修版,修了耳机 0% 音量时的电流声);本页那个 MIYOO 包是旧版。`n`n" } else { "" }
 $relNameBase  = if ($hotfixMiyoo) { "MuMuPlayer v$baseVer (H700 / Android / Game & Watch)" }
                 else { "MuMuPlayer v$baseVer (H700 / MIYOO / Android / Game & Watch)" }
-$bodyBase = "## 安装`n" +
+$bodyBase = $miyooNote + "## 安装`n" +
             "### H700(ANBERNIC RG34XX-SP)`n$instH`n`n" +
             $miyooSection +
             "### Android`n$instA`n`n" +
