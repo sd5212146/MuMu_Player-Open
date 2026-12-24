@@ -1,12 +1,13 @@
-﻿# 把 Dev\release\ 里的发布包发到 GitHub Releases:**一个 tag / 一个 release,三个附件**
-# (H700 zip + MIYOO zip + Android zip),三端版本号不一致直接 throw。
+﻿# 把 Dev\release\ 里的发布包发到 GitHub Releases:**一个 tag / 一个 release,四个附件**
+# (H700 zip + MIYOO zip + Android zip + GW zip),四端版本号不一致直接 throw。
 # 用法: powershell -ExecutionPolicy Bypass -File Dev\tools\gh_release.ps1 [-DryRun] [-ReplaceAssets] [-Proxy socks5h://127.0.0.1:10808]
 # 说明:
 #  - 凭据用 git 的 Windows 凭据管理器里已存的那份(与 git push 同一份),脚本里不写 token;
 #  - 本机访问 github 走 v2rayN 的 socks5,可用 -Proxy 覆盖;
 #  - 已存在的 tag 不重复建,只在缺附件时补传(幂等,可反复跑);
 #  - -ReplaceAssets: 同名附件已存在时先删旧再传新(包体内容改了就用这个);
-#  - 更新日志自动取 Dev\tools\Updata.txt 里与 H700 版本号对应的那一节;
+#  - 更新日志自动取 Dev\tools\Updata.txt 里与 H700 版本号对应的那一节,
+#    G&W 版单独取 Dev\tools\updata-gw.txt 的同名小节追加在正文里;
 #  - GitHub 会把附件名里的空格换成点: MuMuPlayer-H700 v0.3.15.zip -> MuMuPlayer-H700.v0.3.15.zip
 #  (本文件含中文字符串,必须保存为 UTF-8 with BOM —— PS 5.1 否则按 ANSI 读会解析错)
 param(
@@ -31,6 +32,10 @@ $vM = Get-Version (Join-Path $projRoot 'miyoo\core\config.py')
 $ga = Select-String -Path (Join-Path $projRoot 'android\app\build.gradle') -Pattern 'versionName\s+"([^"]+)"' | Select-Object -First 1
 if (-not $ga) { throw 'android\app\build.gradle 里找不到 versionName' }
 $vA = $ga.Matches[0].Groups[1].Value
+# G&W 版的版本源头 = GW\Makefile 的 CORE_VERSION 默认值
+$gg = Select-String -Path (Join-Path $projRoot 'GW\Makefile') -Pattern '^CORE_VERSION \?= ([0-9.]+)' | Select-Object -First 1
+if (-not $gg) { throw 'GW\Makefile 里找不到 CORE_VERSION' }
+$vG = $gg.Matches[0].Groups[1].Value
 # 单端热修(如 MIYOO 1.0.12a):H700 与安卓同基号、只有 MIYOO 末尾多一个字母后缀。
 # 这时单独建一个 tag v1.0.12a、只挂 MIYOO 包;H700 / 安卓 留在原基号的 release 里。
 $hotfixMiyoo = $false
@@ -41,52 +46,79 @@ if (-not ($vH -eq $vM -and $vM -eq $vA)) {
         throw "三端版本号不一致: H700=$vH MIYOO=$vM Android=$vA"
     }
 }
-$ver = if ($hotfixMiyoo) { $vM } else { $vH }
+# G&W 版跟基号走(热修时也一样):它进的是基号那个 release
+if ($vG -ne $vH) { throw "GW 版本号与基号不一致: GW=$vG H700=$vH(改 GW\Makefile 的 CORE_VERSION 后重新出包)" }
+$baseVer = $vH
 
-# 从 Updata.txt 取 v$ver 小节:标题行之后,到下一个 "^v<数字>" 行之前
-$up = @(Get-Content (Join-Path $PSScriptRoot 'Updata.txt') -Encoding UTF8)
-$start = -1; $end = $up.Count
-for ($i = 0; $i -lt $up.Count; $i++) {
-    if ($start -lt 0) {
-        if ($up[$i] -match ('^v' + [regex]::Escape($ver) + '(\s|/)')) { $start = $i }
-    } elseif ($up[$i] -match '^v\d') { $end = $i; break }
+# 取更新日志小节:标题行之后,到下一个 "^v<数字>" 行之前
+function Get-Section([string]$path, [string]$tag) {
+    if (-not (Test-Path $path)) { return '' }
+    $ls = @(Get-Content $path -Encoding UTF8)
+    $s = -1; $e = $ls.Count
+    for ($i = 0; $i -lt $ls.Count; $i++) {
+        if ($s -lt 0) {
+            if ($ls[$i] -match ('^v' + [regex]::Escape($tag) + '(\s|/|\(|$)')) { $s = $i }
+        } elseif ($ls[$i] -match '^v\d') { $e = $i; break }
+    }
+    if ($s -lt 0) { return '' }
+    (@($ls[($s + 1)..($e - 1)] | Where-Object { $_.Trim() -ne '' }) -join "`n").Trim()
 }
-if ($start -lt 0) { throw "Updata.txt 里找不到 v$ver 的小节" }
-$changes = (@($up[($start + 1)..($end - 1)] | Where-Object { $_.Trim() -ne '' }) -join "`n").Trim()
 
-# 三条 item 共用同一个 tag/name/body,循环里重复 PATCH 是幂等的
-# (第一条建 release,后两条走“已存在”分支只补附件)。
-$instM = '解压 `MuMuPlayer-MIYOO v' + $ver + '.zip` 到 SD 卡根目录(得到 `App/MuMuPlayer/`),启动器(RApp/dmenu)里出现 "MuMuPlayer"。'
-if ($hotfixMiyoo) {
-    # 热修版:只挂 MIYOO 一个包,正文里点一句另外两端留在原版本
-    $relName = "MuMuPlayer MIYOO v$ver (hotfix)"
-    $body = "## 安装`n" +
-            "### MIYOO Flip 355`n$instM`n`n" +
-            "## 更新日志`n$changes`n`n" +
-            "本次只更新 MIYOO(热修版);H700 与 Android 仍是 v$vH,请到 v$vH 的 release 下载。`n" +
-            "包内带 Readme.txt 与 Updata.txt;完整历史见仓库 Dev/tools/Updata.txt。本项目以 GPL-3.0 发布,包内含 LICENSE。"
-    $items = @(
-        @{ tag = "v$ver"; name = $relName; body = $body
-           zip = Join-Path $relDir "MuMuPlayer-MIYOO v$ver.zip" }
-    )
-} else {
-    $relName = "MuMuPlayer v$ver (H700 / MIYOO / Android)"
-$instH = '解压 `MuMuPlayer-H700 v' + $ver + '.zip` 到 TF 卡根目录(得到 `Roms/APPS/...`),回到启动器菜单进入 "MuMuPlayer"。'
-$instA = '解压 `MuMuPlayer-Android v' + $ver + '.zip`,把里面的 apk 传到设备上安装(Android 9.0+;RG Rotate 等掌机做过适配,普通手机/平板也能装)。'
-    $body = "## 安装`n" +
+$upTxt    = Join-Path $PSScriptRoot 'Updata.txt'
+$changes  = Get-Section $upTxt $baseVer
+if (-not $changes) { throw "Updata.txt 里找不到 v$baseVer 的小节" }
+$changesM = Get-Section $upTxt $vM
+if (-not $changesM) { $changesM = $changes }
+# G&W 版的更新日志在单独的文件里(它不进 H700 那份 Updata.txt)
+$changesG = Get-Section (Join-Path $PSScriptRoot 'updata-gw.txt') $vG
+
+# 每个产品按自己的版本号归到对应 release:
+#   基号 release(v$baseVer):H700 / Android / GW(非热修时再加 MIYOO)
+#   热修 release(v$vM):只有 MIYOO
+# 同一个 tag 的多条 item 会重复 PATCH 同一份 name/body(幂等):
+# 第一条负责建 release,后面的走“已存在”分支只补附件。
+$instH = '解压 `MuMuPlayer-H700 v'  + $baseVer + '.zip` 到 TF 卡根目录(得到 `Roms/APPS/...`),回到启动器菜单进入 "MuMuPlayer"。'
+$instA = '解压 `MuMuPlayer-Android v' + $baseVer + '.zip`,把里面的 apk 传到设备上安装(Android 9.0+;RG Rotate 等掌机做过适配,普通手机/平板也能装)。'
+$instG = '解压 `MuMuPlayer-GW v'   + $vG + '.zip` 到 SD 卡根目录(得到 `homebrews/MuMuPlayer.bin`),开机后在自制程序(Homebrews)里选 "MuMuPlayer";歌曲放 `music\`,同名 `.lrc` 当歌词。与机器原有的 MusicPlayer 互不影响。'
+$instM = '解压 `MuMuPlayer-MIYOO v' + $vM + '.zip` 到 SD 卡根目录(得到 `App/MuMuPlayer/`),启动器(RApp/dmenu)里出现 "MuMuPlayer"。'
+
+$miyooSection = if ($hotfixMiyoo) { "" } else { "### MIYOO Flip 355`n$instM`n`n" }
+$relNameBase  = if ($hotfixMiyoo) { "MuMuPlayer v$baseVer (H700 / Android / Game & Watch)" }
+                else { "MuMuPlayer v$baseVer (H700 / MIYOO / Android / Game & Watch)" }
+$bodyBase = "## 安装`n" +
             "### H700(ANBERNIC RG34XX-SP)`n$instH`n`n" +
-            "### MIYOO Flip 355`n$instM`n`n" +
+            $miyooSection +
             "### Android`n$instA`n`n" +
-            "## 更新日志`n$changes`n`n" +
-            "每个包内都带 Readme.txt 与 Updata.txt;完整历史见仓库 Dev/tools/Updata.txt。本项目以 GPL-3.0 发布,包内含 LICENSE。"
-    $items = @(
-        @{ tag = "v$ver"; name = $relName; body = $body
-           zip = Join-Path $relDir "MuMuPlayer-H700 v$ver.zip" }
-        @{ tag = "v$ver"; name = $relName; body = $body
-           zip = Join-Path $relDir "MuMuPlayer-MIYOO v$ver.zip" }
-        @{ tag = "v$ver"; name = $relName; body = $body
-           zip = Join-Path $relDir "MuMuPlayer-Android v$ver.zip" }
-    )
+            "### Game & Watch(Retro-Go SD)`n$instG`n`n" +
+            "## 更新日志`n$changes`n" +
+            $(if ($changesG) { "`n## 更新日志 · Game & Watch 版`n$changesG`n" } else { "" }) +
+            "`n每个包内都带 Readme.txt 与 Updata.txt;完整历史见仓库 Dev/tools/Updata.txt 与 GW/CHANGELOG.md。本项目以 GPL-3.0 发布,包内含 LICENSE。"
+
+$items = @(
+    @{ tag = "v$baseVer"; name = $relNameBase; body = $bodyBase
+       zip = Join-Path $relDir "MuMuPlayer-H700 v$baseVer.zip" }
+    @{ tag = "v$baseVer"; name = $relNameBase; body = $bodyBase
+       zip = Join-Path $relDir "MuMuPlayer-Android v$baseVer.zip" }
+    @{ tag = "v$baseVer"; name = $relNameBase; body = $bodyBase
+       zip = Join-Path $relDir "MuMuPlayer-GW v$vG.zip" }
+)
+if ($hotfixMiyoo) {
+    # 热修版:MIYOO 单独一个 tag,正文里点一句其它端在基号 release
+    $bodyM = "## 安装`n" +
+             "### MIYOO Flip 355`n$instM`n`n" +
+             "## 更新日志`n$changesM`n`n" +
+             "本次只更新 MIYOO(热修版);H700 / Android / Game & Watch 在 v$baseVer 的 release 里。`n" +
+             "包内带 Readme.txt 与 Updata.txt;完整历史见仓库 Dev/tools/Updata.txt。本项目以 GPL-3.0 发布,包内含 LICENSE。"
+    $items += @{ tag = "v$vM"; name = "MuMuPlayer MIYOO v$vM (hotfix)"; body = $bodyM
+                 zip = Join-Path $relDir "MuMuPlayer-MIYOO v$vM.zip" }
+    # 基号 release 里若本地还留着 MIYOO 的基号包,一并保持
+    $mBase = Join-Path $relDir "MuMuPlayer-MIYOO v$baseVer.zip"
+    if (Test-Path $mBase) {
+        $items += @{ tag = "v$baseVer"; name = $relNameBase; body = $bodyBase; zip = $mBase }
+    }
+} else {
+    $items += @{ tag = "v$baseVer"; name = $relNameBase; body = $bodyBase
+                 zip = Join-Path $relDir "MuMuPlayer-MIYOO v$baseVer.zip" }
 }
 
 foreach ($it in $items) {

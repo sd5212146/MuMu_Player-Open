@@ -2,11 +2,13 @@
 
 # MuMuPlayer
 
-面向复古掌机 / 嵌入式 Linux 与 Android 的本地音乐播放器，三端统一版本 **1.0.12**。
+面向复古掌机 / 嵌入式 Linux / Android 与任天堂 Game & Watch 的本地音乐播放器，四端统一版本 **1.0.12**。
 
 H700 / MIYOO 版核心是设备上已有的 `mpv`（JSON IPC 控制播放），界面用 SDL2 + Pillow 自绘，
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
 Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer），源码在 [`android/`](android/README.md)。
+Game & Watch 版（刷 Retro-Go SD 固件的复刻机）是裸机 homebrew：不依赖 mpv 与 Python，
+minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 
 ## 📥 下载（最新版 v1.0.12）
 
@@ -17,6 +19,7 @@ Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer）�
 | ANBERNIC RG34XX / 34XXSP（即 H700，720×480） | [MuMuPlayer-H700 v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-H700.v1.0.12.zip) | 4 MB |
 | MIYOO Flip 355（翻盖，640×480） | [MuMuPlayer-MIYOO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-MIYOO.v1.0.12.zip) | 2 MB |
 | 安卓掌机 / 手机（能自己装 APK 的） | [MuMuPlayer-Android v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Android.v1.0.12.zip) | 26 MB |
+| 任天堂 Game & Watch 复刻机（刷 Retro-Go SD，320×240） | [MuMuPlayer-GW v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-GW.v1.0.12.zip) | 0.08 MB |
 
 不确定自己是哪台？能装 APK 的就是安卓；开机后屏幕 720×480、机身是 ANBERNIC 的就是 H700；640×480 的翻盖机就是 MIYOO。
 
@@ -44,8 +47,19 @@ Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer）�
 3. 首次打开按提示授予媒体权限（不给就扫不到歌）
 4. 音乐放进设备存储的 `Music` 目录；没出现就在 设置 → 数据与关于 → 重新扫描歌曲
 
+**Game & Watch（Retro-Go SD 固件）**
+
+1. TF 卡插电脑，把 `MuMuPlayer-GW v1.0.12.zip` **解压到卡根目录**（得到 `homebrews/MuMuPlayer.bin`）
+2. 卡插回机器开机 → 自制程序（Homebrews）里会出现 “MuMuPlayer”
+3. 音乐放进卡上的 `music` 目录（`.mp3` / `.wav`，同名 `.lrc` 自动当歌词）
+4. 与机器原有的 MusicPlayer 是两个独立程序；删掉 `homebrews/MuMuPlayer.bin` 就是卸载
+
 ## 🆕 v1.0.12 更新了什么
 
+- **新增 Game & Watch 版**（本次首次公开）：音乐库 / 播放 / 设置三页骨架、8 套皮肤、
+  内嵌封面与 .lrc 歌词（UTF-8 / GB2312 自动识别）、双击切歌与长按快进、断点续播；
+  裸机只有约 724 KiB 可用内存，界面与字库全部自绘
+- **G&W 版封面清晰度重做**：整张解码后做区域平均缩放（之前 1/4 采样 + 逐点抽取会糊成马赛克）
 - **三端版本号统一为 1.0.12**（MIYOO 不再加 `M` 后缀）；安卓包也改成 zip，随包带 Readme / Updata / LICENSE
 - **无封面时三端统一显示同一张唱机图**：掌机上黑胶真的在转（45°/s，暂停停转），唱针随进度从外圈滑到标签外缘、暂停时抬起
 - 切歌补上封面动画（旧图淡出 + 新图滑入）；全屏改成沉浸模式（默认带歌词层、封面不再模糊、3.5s 无操作收起控件）
@@ -97,6 +111,7 @@ Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer）�
 h700/                H700（ANBERNIC RG34XX-SP，720×480）源码
 miyoo/               MIYOO Flip 355（640×480）源码
 android/             Android 版（Android 9+，适配 RG Rotate、兼容其他安卓设备）源码，Kotlin + Jetpack Compose
+GW/                  任天堂 Game & Watch 版（Retro-Go SD 自制程序）源码
 Dev/
 ├── tools/           构建/部署/自检脚本、Readme 与更新日志的源文件
 ├── deps/            随包依赖（sdl2.zip / pillow.tar.gz）
@@ -146,6 +161,7 @@ meta/cover.py        封面获取
 - H700 脚本依赖 [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell 模块；MIYOO 脚本需要 adb（建议 platform-tools 1.0.41+）。
 - 自检脚本会临时改设备上的设置/队列数据并在结束时还原，不改坏用户配置。
 - Android 版（`android/`）：用 Android Studio 打开该目录，或命令行 `cd android && ./gradlew assembleDebug`（Windows 用 `gradlew.bat`）；release 签名需自备 `keystore.properties` 与 `.jks`（不入库，字段见 `android/app/build.gradle`）。
+- Game & Watch 版（`GW/`）：在 WSL 里用 Arm GNU Toolchain 13.3 编译（`Dev/tools/build_music.sh`），出包 `Dev\tools\make_release_gw.ps1 -Version x.y.z`（加 `-Deploy -Card F` 直接拷到 TF 卡）。
 
 ## 许可证
 
@@ -174,10 +190,11 @@ meta/cover.py        封面获取
 
 <p align="center"><a href="#chinese">中文</a> | <b>English</b></p>
 
-A local music player for retro handhelds / embedded Linux and Android, with all three editions sharing version **1.0.12**.
+A local music player for retro handhelds, embedded Linux, Android and the Nintendo Game & Watch, with all four editions sharing version **1.0.12**.
 
 On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
 The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
+The Game & Watch edition (a reissued unit flashed with Retro-Go SD) is bare-metal homebrew: no mpv, no Python — minimp3 decoding plus a hand-drawn 320×240 UI, source under [`GW/`](GW/README.md).
 
 ## 📥 Download (latest v1.0.12)
 
@@ -188,6 +205,7 @@ The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / Exo
 | ANBERNIC RG34XX / 34XXSP (a.k.a. H700, 720×480) | [MuMuPlayer-H700 v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-H700.v1.0.12.zip) | 4 MB |
 | MIYOO Flip 355 (clamshell, 640×480) | [MuMuPlayer-MIYOO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-MIYOO.v1.0.12.zip) | 2 MB |
 | Android handheld / phone (anything that installs APKs) | [MuMuPlayer-Android v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Android.v1.0.12.zip) | 26 MB |
+| Nintendo Game & Watch reissue (Retro-Go SD firmware, 320×240) | [MuMuPlayer-GW v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-GW.v1.0.12.zip) | 0.08 MB |
 
 Not sure which one you have? If it installs APKs it is Android; 720×480 with an ANBERNIC shell is H700; a 640×480 clamshell is MIYOO.
 
@@ -215,9 +233,22 @@ Not sure which one you have? If it installs APKs it is Android; 720×480 with an
 3. Grant the media permission on first launch (otherwise nothing gets scanned)
 4. Put music into a `Music` folder, or run Settings → Data & About → Rescan songs
 
+**Game & Watch (Retro-Go SD firmware)**
+
+1. Plug the TF card into a PC and unzip `MuMuPlayer-GW v1.0.12.zip` to the **root of the card** (you get `homebrews/MuMuPlayer.bin`)
+2. Put the card back and boot — “MuMuPlayer” shows up under Homebrews
+3. Put music into the `music` folder (`.mp3` / `.wav`; a matching `.lrc` is picked up as lyrics)
+4. It is a separate app from the device's original MusicPlayer; deleting `homebrews/MuMuPlayer.bin` uninstalls it
+
 ## 🆕 What's new in v1.0.12
 
-- **Version numbers unified to 1.0.12** across all three editions (MIYOO drops the `M` suffix); the Android release is now a zip carrying Readme / Updata / LICENSE
+- **New Game & Watch edition** (public for the first time): Library / Player / Settings shell, 8 skins,
+  embedded covers and `.lrc` lyrics (UTF-8 / GB2312 auto-detected), double-tap to change track,
+  hold to fast-forward, resume playback; the bare-metal build only has about 724 KiB of usable RAM,
+  so the UI and fonts are drawn from scratch
+- **Cover rendering rebuilt on G&W**: decode the whole image, then down-scale by area averaging
+  (the old 1/4 sampling plus one-pixel-per-cell picking turned art into mush)
+- **Version numbers unified to 1.0.12** across the three handheld editions (MIYOO drops the `M` suffix); the Android release is now a zip carrying Readme / Updata / LICENSE
 - **One shared turntable artwork** when there is no cover: on the handhelds the vinyl actually spins (45°/s, stops on pause) and the tonearm tracks the progress and lifts on pause
 - Slide animation when switching tracks; full screen became an immersive mode (lyrics layer by default, no blur, controls auto-hide after 3.5 s)
 - Hold left / right to keep seeking (it used to step once per press)
@@ -264,6 +295,7 @@ The settings home page is fixed to six entries: **Display / Audio / Function / L
 h700/                H700 (ANBERNIC RG34XX-SP, 720×480) source
 miyoo/               MIYOO Flip 355 (640×480) source
 android/             Android edition (Android 9+, tuned for RG Rotate, works on other Android devices), Kotlin + Jetpack Compose
+GW/                  Nintendo Game & Watch edition (Retro-Go SD homebrew) source
 Dev/
 ├── tools/           build / deploy / self-check scripts, Readme & changelog sources
 ├── deps/            bundled dependencies (sdl2.zip / pillow.tar.gz)
@@ -313,6 +345,7 @@ Scripts live in `Dev/tools/` (Windows PowerShell; device-side parts are bash scr
 - H700 scripts require the [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell module; MIYOO scripts require adb (platform-tools 1.0.41+ recommended).
 - Self-check scripts temporarily modify settings/queue data on the device and restore it afterwards, so user configuration is not left broken.
 - Android edition (`android/`): open the folder in Android Studio, or run `cd android && ./gradlew assembleDebug` (`gradlew.bat` on Windows); release signing needs your own `keystore.properties` and `.jks` (not tracked; field names in `android/app/build.gradle`).
+- Game & Watch edition (`GW/`): build in WSL with the Arm GNU Toolchain 13.3 (`Dev/tools/build_music.sh`), then package with `Dev\tools\make_release_gw.ps1 -Version x.y.z` (add `-Deploy -Card F` to copy straight onto the TF card).
 
 ## License
 

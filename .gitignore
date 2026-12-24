@@ -5,6 +5,9 @@ __pycache__/
 # 本地临时产物(打包暂存 / 截图 / 从设备拉回的日志)
 Dev/_tmp/
 
+# GW 旧目录里残留的上游 fork 元数据(源码已整体移到 GW/ 根,这份 .git 不入库)
+GW/music-retro-go-sd/
+
 # 内部开发笔记(含设备地址、账号口令等私人信息,不随仓库公开)
 Dev/notes/
 Dev/NOTES.md
