@@ -1,6 +1,7 @@
 ﻿# 把 Dev\release\ 里的发布包发到 GitHub Releases:**一个 tag / 一个 release,四个附件**
 # (H700 zip + MIYOO zip + Android zip + GW zip),四端版本号不一致直接 throw。
-# 用法: powershell -ExecutionPolicy Bypass -File Dev\tools\gh_release.ps1 [-DryRun] [-ReplaceAssets] [-Proxy socks5h://127.0.0.1:10808]
+# 用法: powershell -ExecutionPolicy Bypass -File Dev\tools\gh_release.ps1 [-DryRun] [-ReplaceAssets] [-Only gw] [-Proxy socks5h://127.0.0.1:10808]
+#  - -Only h700,miyoo,android,gw : 只处理指定产品(单端重传时不用陪着上传 27MB 的安卓包)
 # 说明:
 #  - 凭据用 git 的 Windows 凭据管理器里已存的那份(与 git push 同一份),脚本里不写 token;
 #  - 本机访问 github 走 v2rayN 的 socks5,可用 -Proxy 覆盖;
@@ -13,7 +14,8 @@
 param(
     [string]$Proxy = 'socks5h://127.0.0.1:10808',
     [switch]$DryRun,
-    [switch]$ReplaceAssets
+    [switch]$ReplaceAssets,
+    [string]$Only = ''
 )
 $ErrorActionPreference = 'Stop'
 # curl 输出是 UTF-8,PS 5.1 控制台默认按 ANSI(GBK) 解码:中文会变乱码,
@@ -125,6 +127,17 @@ if ($hotfixMiyoo) {
 
 foreach ($it in $items) {
     if (-not (Test-Path $it.zip)) { throw "missing package: $($it.zip) (先跑 make_release*.ps1)" }
+}
+
+# -Only:只处理指定产品的包(仍会顺带 PATCH 对应 tag 的标题/说明)
+if ($Only) {
+    $pick = @($Only.ToLower() -split '[, ]+' | Where-Object { $_ })
+    $items = @($items | Where-Object {
+        $m = [regex]::Match($_.zip, 'MuMuPlayer-([A-Za-z0-9]+)\s')
+        $m.Success -and ($pick -contains $m.Groups[1].Value.ToLower())
+    })
+    if (-not $items) { throw "-Only '$Only' 没匹配到任何包(可用 h700 / miyoo / android / gw)" }
+    Write-Output ("-Only: " + (($items | ForEach-Object { Split-Path $_.zip -Leaf }) -join ', '))
 }
 
 if ($DryRun) {

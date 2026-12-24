@@ -10,6 +10,38 @@ Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer）�
 Game & Watch 版（刷 Retro-Go SD 固件的复刻机）是裸机 homebrew：不依赖 mpv 与 Python，
 minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.0.12-2196F3?style=flat-square" alt="version 1.0.12">
+  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W-4CAF50?style=flat-square" alt="four devices">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square" alt="GPL-3.0">
+  <img src="https://img.shields.io/github/v/release/sd5212146/MuMu_Player-Open?style=flat-square&label=release" alt="release">
+</p>
+
+## 📸 实机截图
+
+### Game & Watch 版（裸机，320×240）
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/gw-library.jpg" alt="G&W 音乐库" width="320"></td>
+    <td align="center"><img src="docs/screenshots/gw-player-pink.jpg" alt="G&W 播放页 粉白皮肤" width="320"></td>
+    <td align="center"><img src="docs/screenshots/gw-player-dark.jpg" alt="G&W 播放页 深色皮肤" width="320"></td>
+  </tr>
+  <tr>
+    <td align="center">音乐库：收藏夹 / 全部音乐 / 文件夹歌曲数</td>
+    <td align="center">播放页（粉白皮肤）：封面 + 歌词 + 进度</td>
+    <td align="center">播放页（深色皮肤）：顶栏时间 / 电量</td>
+  </tr>
+</table>
+
+### H700 / MIYOO 掌机版
+
+<p align="center">
+  <img width="320" height="220" alt="掌机实机 1" src="https://github.com/user-attachments/assets/4823078e-94b3-4424-8c27-a9c3c0ed7252" />
+  <img width="320" height="220" alt="掌机实机 2" src="https://github.com/user-attachments/assets/c69b892b-6845-4473-bc40-ff54029aff67" />
+  <img width="320" height="220" alt="掌机实机 3" src="https://github.com/user-attachments/assets/883e11e7-5d19-482b-99db-976f43a75f4e" />
+</p>
+
 ## 📥 下载（最新版 v1.0.12）
 
 👉 **[Releases 页面](https://github.com/sd5212146/MuMu_Player-Open/releases/tag/v1.0.12)** —— 点进去在页面底部 **Assets** 里下载对应机型的压缩包
@@ -76,6 +108,8 @@ minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 
 ## 功能特性
 
+> 下表是 H700 / MIYOO / Android 三端的完整能力；**Game & Watch 版是裸机实现，功能集更小**（只播 mp3/wav、只用本地歌词），具体差异见下面的「各端功能对照」。
+
 - **全格式播放**：mp3 / flac / ape / wav / ogg / aac / m4a / wma…，固定 48 kHz 输出减少切歌爆音
 - **音乐库**：文件夹分组、收藏、排序（曲名 / 艺术家 / 专辑 / 文件名 / 时长）
 - **搜索**：屏上键盘输入，标题 / 拼音首字母 / 歌手专辑 / 文件夹名分层命中
@@ -87,7 +121,24 @@ minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 - **掌机适配**：合盖待机、合盖关背光省电、背光控制、机身音量键、长按退出
 - **离线自举**：设备缺 PySDL2 / Pillow 时，首次启动自动从随包 zip 解压安装，无需联网
 
-## 按键（手柄）
+## 各端功能对照
+
+| 能力 | H700 | MIYOO Flip 355 | Android | Game & Watch |
+| --- | --- | --- | --- | --- |
+| 解码核心 | 设备自带 `mpv` | 设备自带 `mpv` | Media3 / ExoPlayer | **minimp3（裸机手写）** |
+| 格式 | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | 同左 | 系统支持的常见格式 | **mp3 / wav** |
+| 界面 | SDL2 + Pillow 自绘（720×480） | SDL2 + Pillow（640×480） | Jetpack Compose | 自绘 320×240 + 点阵字库 |
+| 封面 | 内嵌 / 同目录图片 / 在线获取 | 内嵌 / 同目录图片 / 在线 | 内嵌 / 文件夹 / 在线 | 内嵌 JPEG / PNG |
+| 歌词 | 本地 `.lrc` + 在线多源 | 本地 `.lrc` + 在线 | 本地 + 在线 | **仅本地 `.lrc`**（UTF-8 / GB2312 自动识别） |
+| 搜索 | 屏上键盘 + 拼音首字母 | ✓ | ✓ | ✗（机身按键太少） |
+| 均衡器 / 倍速 / 睡眠定时 | ✓ | ✓ | ✓ | ✗ |
+| 收藏 / 排序 / 断点续播 / 记住目录 | ✓ | ✓ | ✓ | ✓ |
+| 皮肤 | 多套 | 多套 | 跟随系统 + 多套 | 8 套（默认粉白） |
+| 联网 | 仅取歌词 / 封面时 | 同左 | 同左 | **完全不联网** |
+| 锁屏控件 / 通知栏 / 桌面小组件 | ✗ | ✗ | ✓ | ✗ |
+| 运行环境 | 嵌入式 Linux | 嵌入式 Linux | Android 9+ | Retro-Go SD 固件（STM32H7） |
+
+## 按键（H700 / MIYOO 掌机版）
 
 | 按键 | 作用 |
 | --- | --- |
@@ -104,6 +155,22 @@ minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 | 设置页 `←→` | 整页翻页；`A` 进入 / 执行，`B` 返回上一层 |
 
 设置主页固定 6 项：**界面设置 / 音效设置 / 功能设置 / 歌词与封面 / 数据与关于 / 退出程序**（末项按 `A` 直接退出）。
+
+### Game & Watch 版按键（机身丝印名）
+
+| 按键 | 音乐库 | 播放页 |
+| --- | --- | --- |
+| 上 / 下 | 选择 | 音量（长按连续调） |
+| 左 / 右 | 翻页 | 单击跳 5 秒、双击切歌、长按快进快退 |
+| `A` | 进入 / 播放 | 播放 / 暂停 |
+| `B` | 返回（根页再按退出） | 返回音乐库 |
+| `PAUSE` / `SET` | 菜单 | 菜单（亮度、音量、上一首 / 下一首、信息、歌词） |
+| `TIME` | — | 切换播放模式 |
+| `START` | 收藏当前曲 | 收藏当前曲 |
+| `SELECT` | 切换页面 | 切换页面（→ 设置） |
+
+> 机器上的丝印与系统枚举名并不完全对应（例如物理 SELECT 在固件里是 `Y`），
+> 程序里按实测结果映射；设备上设置页内置一页「按键说明」。
 
 ## 仓库结构
 
@@ -175,12 +242,6 @@ meta/cover.py        封面获取
 ## 说明
 
 - 歌词 / 封面来自各在线音乐服务，版权归原服务与权利人所有，仅供个人学习与自用。
-## 展示
-<img width="686" height="518" alt="image" src="https://github.com/user-attachments/assets/4823078e-94b3-4424-8c27-a9c3c0ed7252" />
-
-<img width="968" height="475" alt="image" src="https://github.com/user-attachments/assets/c69b892b-6845-4473-bc40-ff54029aff67" />
-
-<img width="704" height="434" alt="image" src="https://github.com/user-attachments/assets/883e11e7-5d19-482b-99db-976f43a75f4e" />
 
 ---
 
@@ -195,6 +256,38 @@ A local music player for retro handhelds, embedded Linux, Android and the Ninten
 On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
 The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
 The Game & Watch edition (a reissued unit flashed with Retro-Go SD) is bare-metal homebrew: no mpv, no Python — minimp3 decoding plus a hand-drawn 320×240 UI, source under [`GW/`](GW/README.md).
+
+<p align="center">
+  <img src="https://img.shields.io/badge/version-1.0.12-2196F3?style=flat-square" alt="version 1.0.12">
+  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W-4CAF50?style=flat-square" alt="four devices">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square" alt="GPL-3.0">
+  <img src="https://img.shields.io/github/v/release/sd5212146/MuMu_Player-Open?style=flat-square&label=release" alt="release">
+</p>
+
+## 📸 Screenshots
+
+### Game & Watch (bare metal, 320×240)
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/gw-library.jpg" alt="G&W library" width="320"></td>
+    <td align="center"><img src="docs/screenshots/gw-player-pink.jpg" alt="G&W player, pink skin" width="320"></td>
+    <td align="center"><img src="docs/screenshots/gw-player-dark.jpg" alt="G&W player, dark skin" width="320"></td>
+  </tr>
+  <tr>
+    <td align="center">Library: favourites / all tracks / folder counts</td>
+    <td align="center">Player (pink skin): cover, lyrics, progress</td>
+    <td align="center">Player (dark skin): top bar clock and battery</td>
+  </tr>
+</table>
+
+### H700 / MIYOO handhelds
+
+<p align="center">
+  <img width="320" height="220" alt="handheld shot 1" src="https://github.com/user-attachments/assets/4823078e-94b3-4424-8c27-a9c3c0ed7252" />
+  <img width="320" height="220" alt="handheld shot 2" src="https://github.com/user-attachments/assets/c69b892b-6845-4473-bc40-ff54029aff67" />
+  <img width="320" height="220" alt="handheld shot 3" src="https://github.com/user-attachments/assets/883e11e7-5d19-482b-99db-976f43a75f4e" />
+</p>
 
 ## 📥 Download (latest v1.0.12)
 
@@ -260,6 +353,8 @@ Older entries live in [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt); extra Andr
 
 ## Features
 
+> The list below describes the H700 / MIYOO / Android editions. **The Game & Watch edition is a bare-metal port with a smaller feature set** (mp3/wav only, local lyrics only) — see the comparison table underneath.
+
 - **Format support**: mp3 / flac / ape / wav / ogg / aac / m4a / wma…, fixed 48 kHz output to reduce pops when switching tracks
 - **Library**: folder grouping, favorites, sorting (title / artist / album / filename / duration)
 - **Search**: on-screen keyboard input; tiered matching across title / pinyin initials / artist & album / folder name
@@ -271,7 +366,24 @@ Older entries live in [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt); extra Andr
 - **Handheld integration**: lid-close standby, lid-close backlight blanking, backlight control, hardware volume keys, long-press to quit
 - **Offline bootstrap**: if PySDL2 / Pillow are missing, the first launch unpacks and installs them offline from bundled zips
 
-## Controls (Gamepad)
+## Feature matrix by edition
+
+| Capability | H700 | MIYOO Flip 355 | Android | Game & Watch |
+| --- | --- | --- | --- | --- |
+| Decoder | device `mpv` | device `mpv` | Media3 / ExoPlayer | **minimp3, bare metal** |
+| Formats | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | same | common system formats | **mp3 / wav** |
+| UI | SDL2 + Pillow custom drawing (720×480) | SDL2 + Pillow (640×480) | Jetpack Compose | hand-drawn 320×240 + bitmap fonts |
+| Album art | embedded / sidecar / online | embedded / sidecar / online | embedded / folder / online | embedded JPEG / PNG |
+| Lyrics | local `.lrc` + several online sources | local `.lrc` + online | local + online | **local `.lrc` only** (UTF-8 / GB2312 auto-detected) |
+| Search | on-screen keyboard + pinyin initials | ✓ | ✓ | ✗ (too few buttons) |
+| Equalizer / speed / sleep timer | ✓ | ✓ | ✓ | ✗ |
+| Favourites / sorting / resume / remember folder | ✓ | ✓ | ✓ | ✓ |
+| Skins | several | several | system + several | 8 (pink/white default) |
+| Network | only for lyrics / covers | same | same | **never connects** |
+| Lock-screen controls / notification / widget | ✗ | ✗ | ✓ | ✗ |
+| Runtime | embedded Linux | embedded Linux | Android 9+ | Retro-Go SD firmware (STM32H7) |
+
+## Controls (H700 / MIYOO handhelds)
 
 | Button | Action |
 | --- | --- |
@@ -288,6 +400,23 @@ Older entries live in [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt); extra Andr
 | Settings page `←→` | Page turning; `A` enter / execute, `B` go back one level |
 
 The settings home page is fixed to six entries: **Display / Audio / Function / Lyrics & Covers / Data & About / Quit** (press `A` on the last one to quit directly).
+
+### Game & Watch buttons (labels printed on the shell)
+
+| Button | Library | Player |
+| --- | --- | --- |
+| Up / Down | select | volume (hold to repeat) |
+| Left / Right | page | tap = ±5 s, double-tap = previous/next, hold = rewind / fast-forward |
+| `A` | enter / play | play / pause |
+| `B` | back (quits at the root page) | back to library |
+| `PAUSE` / `SET` | menu | menu (brightness, volume, previous / next, info, lyrics) |
+| `TIME` | — | cycle play mode |
+| `START` | favourite | favourite current track |
+| `SELECT` | switch page | switch page (→ Settings) |
+
+> The shell labels do not map one-to-one onto the firmware key names (the physical
+> SELECT arrives as `Y`), so the app maps them from measured behaviour; the Settings
+> page ships a built-in key guide.
 
 ## Repository Structure
 

@@ -811,7 +811,9 @@ void ui_player_dynamic(const player_state_t *ps)
     // ---- 进度条(H700 _thin_slider):全宽 2px 轨 + 强调色进度 + 圆滑块 ----
     int gw = SCR_W - 20;
     int fillw = (int)(frac * gw);
-    ui_fill(0, 132, SCR_W, 12, bg);
+    /* 清屏区必须盖住抗锯齿滑块的下缘(中心 139 + 半径 5 = 到 144),
+     * 否则滑块每往右走一格就在下面留一段,连成一条拖尾横线。 */
+    ui_fill(0, 130, SCR_W, 16, bg);
     ui_fill(10, 138, gw, 2, MT.bar_bg);
     ui_fill(10, 138, fillw, 2, gw_mix(MT.bg, accent, 115, 255));
     float fk = 10 + fillw; int kx = (int)fk, ky = 139;
