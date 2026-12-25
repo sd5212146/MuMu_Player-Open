@@ -38,7 +38,7 @@ Write-Host "=== verify $(Split-Path $zipPath -Leaf) (v$version) ==="
 # 产品并存后(音乐 H700 / 音乐 MIYOO / 音乐 Android / 音乐 GW),“只留一个包”只能按
 # 产品比:同产品多余才报,别的产品的包允许并存。
 # (Android 从 v1.0.12 起也是 zip:apk + Readme.txt + Updata.txt + LICENSE)
-$allow = @('MuMuPlayer-MIYOO v*.zip', 'MuMuPlayer-Android v*.zip', 'MuMuPlayer-GW v*.zip')
+$allow = @('MuMuPlayer-MIYOO v*.zip', 'MuMuPlayer-Android v*.zip', 'MuMuPlayer-GW v*.zip', 'MuMuPlayer-Switch v*.zip')
 $self  = Split-Path $zipPath -Leaf
 $extra = @(Get-ChildItem $root | Where-Object {
     $n = $_.Name

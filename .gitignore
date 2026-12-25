@@ -16,3 +16,15 @@ Dev/NOTES.md
 Thumbs.db
 .DS_Store
 *.swp
+
+# Switch (libnx) 构建产物与生成资源(由 gen_switch_assets.py / build_switch.sh 重建)
+Dev/cache/
+Switch/MuMuPlayer.nro
+Switch/MuMuPlayer.elf
+Switch/MuMuPlayer.nacp
+Switch/MuMuPlayer.map
+Switch/build/
+Switch/include/
+Switch/data/
+# 本地一键推送(含 Switch IP,同 MuMuTV 的 Push bat 不入库)
+Push MuMuPlayer.bat

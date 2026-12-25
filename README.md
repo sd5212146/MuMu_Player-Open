@@ -2,17 +2,19 @@
 
 # MuMuPlayer
 
-面向复古掌机 / 嵌入式 Linux / Android 与任天堂 Game & Watch 的本地音乐播放器，四端统一版本 **1.0.12**。
+面向复古掌机 / 嵌入式 Linux / Android、任天堂 Game & Watch 与 Nintendo Switch 的本地音乐播放器，五端统一版本 **1.0.12**。
 
 H700 / MIYOO 版核心是设备上已有的 `mpv`（JSON IPC 控制播放），界面用 SDL2 + Pillow 自绘，
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
 Android 版是独立的 Kotlin + Jetpack Compose 工程（Media3 / ExoPlayer），源码在 [`android/`](android/README.md)。
 Game & Watch 版（刷 Retro-Go SD 固件的复刻机）是裸机 homebrew：不依赖 mpv 与 Python，
 minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
+Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字体渲染 + 触摸屏，
+界面与功能 1:1 移植自 H700 掌机版，源码在 [`Switch/`](Switch/)。
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0.12-2196F3?style=flat-square" alt="version 1.0.12">
-  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W-4CAF50?style=flat-square" alt="four devices">
+  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W%20%C2%B7%20Switch-4CAF50?style=flat-square" alt="five devices">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square" alt="GPL-3.0">
   <img src="https://img.shields.io/github/v/release/sd5212146/MuMu_Player-Open?style=flat-square&label=release" alt="release">
 </p>
@@ -52,6 +54,7 @@ minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 | MIYOO Flip 355（翻盖，640×480） | [MuMuPlayer-MIYOO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-MIYOO.v1.0.12.zip) | 2 MB |
 | 安卓掌机 / 手机（能自己装 APK 的） | [MuMuPlayer-Android v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Android.v1.0.12.zip) | 26 MB |
 | 任天堂 Game & Watch 复刻机（刷 Retro-Go SD，320×240） | [MuMuPlayer-GW v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-GW.v1.0.12.zip) | 0.08 MB |
+| Nintendo Switch（已破机 / hbmenu，1280×720） | [MuMuPlayer-Switch v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Switch.v1.0.12.zip) | 8 MB |
 
 不确定自己是哪台？能装 APK 的就是安卓；开机后屏幕 720×480、机身是 ANBERNIC 的就是 H700；640×480 的翻盖机就是 MIYOO。
 
@@ -86,8 +89,18 @@ minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 3. 音乐放进卡上的 `music` 目录（`.mp3` / `.wav`，同名 `.lrc` 自动当歌词）
 4. 与机器原有的 MusicPlayer 是两个独立程序；删掉 `homebrews/MuMuPlayer.bin` 就是卸载
 
+**Nintendo Switch（已破机 / hbmenu）**
+
+1. SD 卡插电脑，把 `MuMuPlayer-Switch v1.0.12.zip` 里的 `switch` 文件夹整个复制到卡根目录（得到 `switch\MuMuPlayer.nro`）
+2. 卡插回 Switch，打开「相册」进入 hbmenu，找到 MuMuPlayer 按 A 启动
+3. 歌曲放卡上的 `music` 目录（⚠ 部分 Switch 的 exFAT 读不了中文/日文文件名，请改拼音/英文名；播放时显示的歌名来自文件内置标签，不受影响）
+4. 支持手柄与触摸屏；删掉 `switch\MuMuPlayer.nro` 就是卸载，不影响系统与游戏
+
 ## 🆕 v1.0.12 更新了什么
 
+- **新增 Nintendo Switch 版**（本次首次公开）：libnx 纯 C，FFmpeg 解码 + FreeType 渲染，界面 1:1 移植 H700；
+  含触摸屏操作、中英双语、在线歌词 5 源（网易云 / QQ / 酷狗 / 咪咕 / LRCLIB）+ 在线封面（iTunes / 网易云 / Deezer）、
+  10 段均衡器、搜索屏上键盘 + 拼音首字母、全屏歌词层
 - **新增 Game & Watch 版**（本次首次公开）：音乐库 / 播放 / 设置三页骨架、8 套皮肤、
   内嵌封面与 .lrc 歌词（UTF-8 / GB2312 自动识别）、双击切歌与长按快进、断点续播；
   裸机只有约 724 KiB 可用内存，界面与字库全部自绘
@@ -123,20 +136,22 @@ minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 
 ## 各端功能对照
 
-| 能力 | H700 | MIYOO Flip 355 | Android | Game & Watch |
-| --- | --- | --- | --- | --- |
-| 解码核心 | 设备自带 `mpv` | 设备自带 `mpv` | Media3 / ExoPlayer | **minimp3（裸机手写）** |
-| 格式 | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | 同左 | 系统支持的常见格式 | **mp3 / wav** |
-| 界面 | SDL2 + Pillow 自绘（720×480） | SDL2 + Pillow（640×480） | Jetpack Compose | 自绘 320×240 + 点阵字库 |
-| 封面 | 内嵌 / 同目录图片 / 在线获取 | 内嵌 / 同目录图片 / 在线 | 内嵌 / 文件夹 / 在线 | 内嵌 JPEG / PNG |
-| 歌词 | 本地 `.lrc` + 在线多源 | 本地 `.lrc` + 在线 | 本地 + 在线 | **仅本地 `.lrc`**（UTF-8 / GB2312 自动识别） |
-| 搜索 | 屏上键盘 + 拼音首字母 | ✓ | ✓ | ✗（机身按键太少） |
-| 均衡器 / 倍速 / 睡眠定时 | ✓ | ✓ | ✓ | ✗ |
-| 收藏 / 排序 / 断点续播 / 记住目录 | ✓ | ✓ | ✓ | ✓ |
-| 皮肤 | 多套 | 多套 | 跟随系统 + 多套 | 8 套（默认粉白） |
-| 联网 | 仅取歌词 / 封面时 | 同左 | 同左 | **完全不联网** |
-| 锁屏控件 / 通知栏 / 桌面小组件 | ✗ | ✗ | ✓ | ✗ |
-| 运行环境 | 嵌入式 Linux | 嵌入式 Linux | Android 9+ | Retro-Go SD 固件（STM32H7） |
+| 能力 | H700 | MIYOO Flip 355 | Android | Game & Watch | Nintendo Switch |
+| --- | --- | --- | --- | --- | --- |
+| 解码核心 | 设备自带 `mpv` | 设备自带 `mpv` | Media3 / ExoPlayer | **minimp3（裸机手写）** | **FFmpeg（libnx）** |
+| 格式 | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | 同左 | 系统支持的常见格式 | **mp3 / wav** | mp3 / flac / wav / m4a / aac / ogg / opus… |
+| 界面 | SDL2 + Pillow 自绘（720×480） | SDL2 + Pillow（640×480） | Jetpack Compose | 自绘 320×240 + 点阵字库 | 自绘 1280×720 + FreeType 系统字体 |
+| 封面 | 内嵌 / 同目录图片 / 在线获取 | 内嵌 / 同目录图片 / 在线 | 内嵌 / 文件夹 / 在线 | 内嵌 JPEG / PNG | 内嵌 / 同目录 / 在线（iTunes / 网易云 / Deezer） |
+| 歌词 | 本地 `.lrc` + 在线多源 | 本地 `.lrc` + 在线 | 本地 + 在线 | **仅本地 `.lrc`** | 本地 `.lrc` + 在线 5 源 |
+| 搜索 | 屏上键盘 + 拼音首字母 | ✓ | ✓ | ✗（机身按键太少） | ✓ 屏上键盘 + 拼音首字母 |
+| 均衡器 / 倍速 / 睡眠定时 | ✓ | ✓ | ✓ | ✗ | 均衡器 / 睡眠定时（无倍速） |
+| 收藏 / 排序 / 断点续播 / 记住目录 | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 皮肤 | 多套 | 多套 | 跟随系统 + 多套 | 8 套（默认粉白） | 7 套 |
+| 中英双语 | ✓ | ✓ | ✓ | ✗ | ✓ |
+| 触摸屏 | ✗ | ✗ | ✓ | ✗ | ✓ |
+| 联网 | 仅取歌词 / 封面时 | 同左 | 同左 | **完全不联网** | 仅取歌词 / 封面时 |
+| 锁屏控件 / 通知栏 / 桌面小组件 | ✗ | ✗ | ✓ | ✗ | ✗ |
+| 运行环境 | 嵌入式 Linux | 嵌入式 Linux | Android 9+ | Retro-Go SD 固件（STM32H7） | **Nintendo Switch（homebrew / libnx）** |
 
 ## 按键（H700 / MIYOO 掌机版）
 
@@ -179,6 +194,7 @@ h700/                H700（ANBERNIC RG34XX-SP，720×480）源码
 miyoo/               MIYOO Flip 355（640×480）源码
 android/             Android 版（Android 9+，适配 RG Rotate、兼容其他安卓设备）源码，Kotlin + Jetpack Compose
 GW/                  任天堂 Game & Watch 版（Retro-Go SD 自制程序）源码
+Switch/              Nintendo Switch 版（libnx 纯 C homebrew）源码
 Dev/
 ├── tools/           构建/部署/自检脚本、Readme 与更新日志的源文件
 ├── deps/            随包依赖（sdl2.zip / pillow.tar.gz）
@@ -229,6 +245,7 @@ meta/cover.py        封面获取
 - 自检脚本会临时改设备上的设置/队列数据并在结束时还原，不改坏用户配置。
 - Android 版（`android/`）：用 Android Studio 打开该目录，或命令行 `cd android && ./gradlew assembleDebug`（Windows 用 `gradlew.bat`）；release 签名需自备 `keystore.properties` 与 `.jks`（不入库，字段见 `android/app/build.gradle`）。
 - Game & Watch 版（`GW/`）：在 WSL 里用 Arm GNU Toolchain 13.3 编译（`Dev/tools/build_music.sh`），出包 `Dev\tools\make_release_gw.ps1 -Version x.y.z`（加 `-Deploy -Card F` 直接拷到 TF 卡）。
+- Nintendo Switch 版（`Switch/`）：在 WSL 里用 devkitPro / libnx 编译（`Dev/tools/build_switch.sh`，产物 `Switch/MuMuPlayer.nro`），出包 `Dev\tools\make_release_switch.ps1`（净编译 DEBUG_CMD=0 后打包，打包完自动回到可调试的 debug 版）。
 
 ## 许可证
 
@@ -251,15 +268,16 @@ meta/cover.py        封面获取
 
 <p align="center"><a href="#chinese">中文</a> | <b>English</b></p>
 
-A local music player for retro handhelds, embedded Linux, Android and the Nintendo Game & Watch, with all four editions sharing version **1.0.12**.
+A local music player for retro handhelds, embedded Linux, Android, the Nintendo Game & Watch and the Nintendo Switch, with all five editions sharing version **1.0.12**.
 
 On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
 The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
 The Game & Watch edition (a reissued unit flashed with Retro-Go SD) is bare-metal homebrew: no mpv, no Python — minimp3 decoding plus a hand-drawn 320×240 UI, source under [`GW/`](GW/README.md).
+The Nintendo Switch edition is libnx pure-C homebrew: FFmpeg decoding + FreeType system-font rendering + touch input, a 1:1 port of the H700 handheld UI, source under [`Switch/`](Switch/).
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0.12-2196F3?style=flat-square" alt="version 1.0.12">
-  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W-4CAF50?style=flat-square" alt="four devices">
+  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W%20%C2%B7%20Switch-4CAF50?style=flat-square" alt="five devices">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square" alt="GPL-3.0">
   <img src="https://img.shields.io/github/v/release/sd5212146/MuMu_Player-Open?style=flat-square&label=release" alt="release">
 </p>
@@ -299,6 +317,7 @@ The Game & Watch edition (a reissued unit flashed with Retro-Go SD) is bare-meta
 | MIYOO Flip 355 (clamshell, 640×480) | [MuMuPlayer-MIYOO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-MIYOO.v1.0.12.zip) | 2 MB |
 | Android handheld / phone (anything that installs APKs) | [MuMuPlayer-Android v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Android.v1.0.12.zip) | 26 MB |
 | Nintendo Game & Watch reissue (Retro-Go SD firmware, 320×240) | [MuMuPlayer-GW v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-GW.v1.0.12.zip) | 0.08 MB |
+| Nintendo Switch (custom firmware / hbmenu, 1280×720) | [MuMuPlayer-Switch v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Switch.v1.0.12.zip) | 8 MB |
 
 Not sure which one you have? If it installs APKs it is Android; 720×480 with an ANBERNIC shell is H700; a 640×480 clamshell is MIYOO.
 
@@ -333,8 +352,16 @@ Not sure which one you have? If it installs APKs it is Android; 720×480 with an
 3. Put music into the `music` folder (`.mp3` / `.wav`; a matching `.lrc` is picked up as lyrics)
 4. It is a separate app from the device's original MusicPlayer; deleting `homebrews/MuMuPlayer.bin` uninstalls it
 
+**Nintendo Switch (custom firmware / hbmenu)**
+
+1. Plug the SD card into a PC and copy the whole `switch` folder from `MuMuPlayer-Switch v1.0.12.zip` to the card root (you get `switch\MuMuPlayer.nro`)
+2. Put the card back, open Albums to enter hbmenu, select MuMuPlayer and press A
+3. Put music into the `music` folder (⚠ some Switch exFAT stacks can't read CJK file names — rename them to pinyin/English; the displayed song title comes from the file's embedded tags and is unaffected)
+4. Gamepad and touch both supported; deleting `switch\MuMuPlayer.nro` uninstalls it without touching the system or games
+
 ## 🆕 What's new in v1.0.12
 
+- **New Nintendo Switch edition** (public for the first time): libnx pure C, FFmpeg decode + FreeType rendering, a 1:1 port of the H700 UI; touch input, Chinese / English bilingual, 5 online lyrics sources (NetEase / QQ / KuGou / Migu / LRCLIB) + online covers (iTunes / NetEase / Deezer), 10-band EQ, on-screen search keyboard with pinyin initials, full-screen lyrics layer
 - **New Game & Watch edition** (public for the first time): Library / Player / Settings shell, 8 skins,
   embedded covers and `.lrc` lyrics (UTF-8 / GB2312 auto-detected), double-tap to change track,
   hold to fast-forward, resume playback; the bare-metal build only has about 724 KiB of usable RAM,
@@ -368,20 +395,22 @@ Older entries live in [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt); extra Andr
 
 ## Feature matrix by edition
 
-| Capability | H700 | MIYOO Flip 355 | Android | Game & Watch |
-| --- | --- | --- | --- | --- |
-| Decoder | device `mpv` | device `mpv` | Media3 / ExoPlayer | **minimp3, bare metal** |
-| Formats | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | same | common system formats | **mp3 / wav** |
-| UI | SDL2 + Pillow custom drawing (720×480) | SDL2 + Pillow (640×480) | Jetpack Compose | hand-drawn 320×240 + bitmap fonts |
-| Album art | embedded / sidecar / online | embedded / sidecar / online | embedded / folder / online | embedded JPEG / PNG |
-| Lyrics | local `.lrc` + several online sources | local `.lrc` + online | local + online | **local `.lrc` only** (UTF-8 / GB2312 auto-detected) |
-| Search | on-screen keyboard + pinyin initials | ✓ | ✓ | ✗ (too few buttons) |
-| Equalizer / speed / sleep timer | ✓ | ✓ | ✓ | ✗ |
-| Favourites / sorting / resume / remember folder | ✓ | ✓ | ✓ | ✓ |
-| Skins | several | several | system + several | 8 (pink/white default) |
-| Network | only for lyrics / covers | same | same | **never connects** |
-| Lock-screen controls / notification / widget | ✗ | ✗ | ✓ | ✗ |
-| Runtime | embedded Linux | embedded Linux | Android 9+ | Retro-Go SD firmware (STM32H7) |
+| Capability | H700 | MIYOO Flip 355 | Android | Game & Watch | Nintendo Switch |
+| --- | --- | --- | --- | --- | --- |
+| Decoder | device `mpv` | device `mpv` | Media3 / ExoPlayer | **minimp3, bare metal** | **FFmpeg (libnx)** |
+| Formats | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | same | common system formats | **mp3 / wav** | mp3 / flac / wav / m4a / aac / ogg / opus… |
+| UI | SDL2 + Pillow custom drawing (720×480) | SDL2 + Pillow (640×480) | Jetpack Compose | hand-drawn 320×240 + bitmap fonts | hand-drawn 1280×720 + FreeType system fonts |
+| Album art | embedded / sidecar / online | embedded / sidecar / online | embedded / folder / online | embedded JPEG / PNG | embedded / sidecar / online (iTunes / NetEase / Deezer) |
+| Lyrics | local `.lrc` + several online sources | local `.lrc` + online | local + online | **local `.lrc` only** | local `.lrc` + 5 online sources |
+| Search | on-screen keyboard + pinyin initials | ✓ | ✓ | ✗ (too few buttons) | ✓ on-screen keyboard + pinyin |
+| Equalizer / speed / sleep timer | ✓ | ✓ | ✓ | ✗ | EQ / sleep timer (no speed) |
+| Favourites / sorting / resume / remember folder | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Skins | several | several | system + several | 8 (pink/white default) | 7 |
+| Chinese / English | ✓ | ✓ | ✓ | ✗ | ✓ |
+| Touch | ✗ | ✗ | ✓ | ✗ | ✓ |
+| Network | only for lyrics / covers | same | same | **never connects** | only for lyrics / covers |
+| Lock-screen controls / notification / widget | ✗ | ✗ | ✓ | ✗ | ✗ |
+| Runtime | embedded Linux | embedded Linux | Android 9+ | Retro-Go SD firmware (STM32H7) | **Nintendo Switch (homebrew / libnx)** |
 
 ## Controls (H700 / MIYOO handhelds)
 
@@ -425,6 +454,7 @@ h700/                H700 (ANBERNIC RG34XX-SP, 720×480) source
 miyoo/               MIYOO Flip 355 (640×480) source
 android/             Android edition (Android 9+, tuned for RG Rotate, works on other Android devices), Kotlin + Jetpack Compose
 GW/                  Nintendo Game & Watch edition (Retro-Go SD homebrew) source
+Switch/              Nintendo Switch edition (libnx pure-C homebrew) source
 Dev/
 ├── tools/           build / deploy / self-check scripts, Readme & changelog sources
 ├── deps/            bundled dependencies (sdl2.zip / pillow.tar.gz)
@@ -475,6 +505,7 @@ Scripts live in `Dev/tools/` (Windows PowerShell; device-side parts are bash scr
 - Self-check scripts temporarily modify settings/queue data on the device and restore it afterwards, so user configuration is not left broken.
 - Android edition (`android/`): open the folder in Android Studio, or run `cd android && ./gradlew assembleDebug` (`gradlew.bat` on Windows); release signing needs your own `keystore.properties` and `.jks` (not tracked; field names in `android/app/build.gradle`).
 - Game & Watch edition (`GW/`): build in WSL with the Arm GNU Toolchain 13.3 (`Dev/tools/build_music.sh`), then package with `Dev\tools\make_release_gw.ps1 -Version x.y.z` (add `-Deploy -Card F` to copy straight onto the TF card).
+- Nintendo Switch edition (`Switch/`): build in WSL with devkitPro / libnx (`Dev/tools/build_switch.sh`, output `Switch/MuMuPlayer.nro`), package with `Dev\tools\make_release_switch.ps1` (clean DEBUG_CMD=0 release build, then it restores the debug build for on-device testing).
 
 ## License
 
