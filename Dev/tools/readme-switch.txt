@@ -6,6 +6,13 @@ MuMuPlayer-Switch 音乐播放器 · 说明
   界面与功能移植自 MuMuPlayer 掌机版(H700),纯 C 实现:
   devkitPro + libnx + FFmpeg 解码 + FreeType 系统字体渲染。
 
+⚠⚠ 重要：文件名必须用 拼音 / 英文（Switch 系统限制）
+  部分 Switch 的 exFAT 读取层读不了中文 / 日文 / emoji 文件名：这类文件在机器上会
+  直接“看不见”。请把歌曲文件和所在文件夹在电脑上改成纯英文或拼音
+  （例：fangdatong-hongdou.mp3、Creation/，空格用 - 或 _）。
+  播放时显示的中文歌名 / 歌手来自文件内置标签（ID3），改拼音文件名不影响显示。
+  （同规则适用于 MuMuVideo 的 Switch 版：视频直接以文件名显示标题。）
+
 装在哪里
   SD 卡根目录下的 switch\ 里,程序文件名 MuMuPlayer.nro。
 

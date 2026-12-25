@@ -12,6 +12,11 @@ minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字体渲染 + 触摸屏，
 界面与功能 1:1 移植自 H700 掌机版，源码在 [`Switch/`](Switch/)。
 
+> ### ⚠️ Nintendo Switch 版文件名必须用 拼音 / 英文
+> 部分 Switch 的 exFAT 读取层读不了中文 / 日文 / emoji 文件名，这类文件在机器上会直接“看不见”。
+> 请把**音频文件名和所在文件夹名**在电脑上改成**纯英文或拼音**（例：`fangdatong-hongdou.mp3`、`Creation/`，空格用 `-` 或 `_`）。
+> 播放时显示的中文歌名 / 歌手来自文件内置标签（ID3），改拼音文件名不影响显示。
+> （同规则也适用于 MuMuVideo 的 Switch 版：那边直接以文件名显示标题。）
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0.12-2196F3?style=flat-square" alt="version 1.0.12">
   <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W%20%C2%B7%20Switch-4CAF50?style=flat-square" alt="five devices">
@@ -33,6 +38,19 @@ Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字
     <td align="center">音乐库：收藏夹 / 全部音乐 / 文件夹歌曲数</td>
     <td align="center">播放页（粉白皮肤）：封面 + 歌词 + 进度</td>
     <td align="center">播放页（深色皮肤）：顶栏时间 / 电量</td>
+  </tr>
+</table>
+
+### Nintendo Switch 版（libnx 纯 C，1280×720）
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/switch-player.jpg" alt="MuMuPlayer Switch 播放页" width="400"></td>
+    <td align="center"><img src="docs/screenshots/switch-settings.jpg" alt="MuMuPlayer Switch 设置页" width="400"></td>
+  </tr>
+  <tr>
+    <td align="center">播放页：唱机 + 歌词 + 5 按钮栏</td>
+    <td align="center">设置：分组首页（6 组）</td>
   </tr>
 </table>
 
@@ -275,6 +293,11 @@ The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / Exo
 The Game & Watch edition (a reissued unit flashed with Retro-Go SD) is bare-metal homebrew: no mpv, no Python — minimp3 decoding plus a hand-drawn 320×240 UI, source under [`GW/`](GW/README.md).
 The Nintendo Switch edition is libnx pure-C homebrew: FFmpeg decoding + FreeType system-font rendering + touch input, a 1:1 port of the H700 handheld UI, source under [`Switch/`](Switch/).
 
+> ### ⚠️ Nintendo Switch build: file names must be pinyin / English
+> Some Switch consoles have an exFAT layer that cannot read Chinese / Japanese / emoji file names — such files stay invisible on the device.
+> Rename **audio files and their folders** on your PC to **plain English or pinyin** (e.g. `fangdatong-hongdou.mp3`; use `-` or `_` instead of spaces).
+> The song / artist shown during playback comes from embedded tags (ID3), so renaming does not change the displayed Chinese titles.
+> (The same rule applies to the MuMuVideo Switch build, where the file name itself is the displayed title.)
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0.12-2196F3?style=flat-square" alt="version 1.0.12">
   <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W%20%C2%B7%20Switch-4CAF50?style=flat-square" alt="five devices">
@@ -296,6 +319,19 @@ The Nintendo Switch edition is libnx pure-C homebrew: FFmpeg decoding + FreeType
     <td align="center">Library: favourites / all tracks / folder counts</td>
     <td align="center">Player (pink skin): cover, lyrics, progress</td>
     <td align="center">Player (dark skin): top bar clock and battery</td>
+  </tr>
+</table>
+
+### Nintendo Switch (libnx pure C, 1280×720)
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/switch-player.jpg" alt="MuMuPlayer Switch player" width="400"></td>
+    <td align="center"><img src="docs/screenshots/switch-settings.jpg" alt="MuMuPlayer Switch settings" width="400"></td>
+  </tr>
+  <tr>
+    <td align="center">Player: turntable + lyrics + 5-button bar</td>
+    <td align="center">Settings: group home (6 groups)</td>
   </tr>
 </table>
 
