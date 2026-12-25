@@ -73,6 +73,10 @@ int lyr_parse(Lyrics* L, const char* text)
     lyr_init(L);
     if (!text || !*text) return 0;
     int timed = 0;
+    // If the file has any real timestamp line, drop non-timed stray lines (matches H700).
+    int has_timed = 0;
+    for (const char* q = text; *q; q++)
+        if (*q == '[' && isdigit((unsigned char)q[1])) { has_timed = 1; break; }
     const char* line = text;
     while (*line && L->n < LYR_MAX) {
         const char* nl = strchr(line, '\n');
@@ -97,6 +101,12 @@ int lyr_parse(Lyrics* L, const char* text)
                     p = close + 1;
                     continue;
                 }
+                // LRC metadata / section tags ([offset:0] [by:..] [ar:..] [ti:..] [Intro] ...)
+                // start with a letter, unlike real timestamps -> skip the whole bracket.
+                if (close && close > p + 1 && isalpha((unsigned char)p[1])) {
+                    p = close + 1;
+                    continue;
+                }
             }
             if (bo < LYR_TEXT - 4) body[bo++] = *p;
             p++;
@@ -110,7 +120,7 @@ int lyr_parse(Lyrics* L, const char* text)
                 L->n++;
             }
             timed = 1;
-        } else if (*content) {
+        } else if (*content && !has_timed) {
             L->lines[L->n].t = 0;
             snprintf(L->lines[L->n].text, LYR_TEXT, "%s", content);
             L->n++;

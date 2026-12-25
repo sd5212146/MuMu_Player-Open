@@ -1494,13 +1494,20 @@ static void render_lyrics(int x, int y, int wmax, int hmax)
         text_centered(x + wmax / 2, cy, g_lyrics.lines[0].text, size, tint(T->fg, 0.28), wmax, 0);
         return;
     }
-    text_centered(x + wmax / 2, cy, g_lyrics.lines[idx].text, size, T->fg, wmax, 1);
-    if (idx - 1 >= 0)
-        text_centered(x + wmax / 2, cy - (size + 12), g_lyrics.lines[idx - 1].text,
-                      size - 3, tint(T->fg, 0.30), wmax, 0);
-    if (idx + 1 < g_lyrics.n)
-        text_centered(x + wmax / 2, cy + (size + 12), g_lyrics.lines[idx + 1].text,
-                      size - 3, tint(T->fg, 0.30), wmax, 0);
+    // Show 5 lines centred on the active line (current +/- 2); outer pair dimmer.
+    int step = size + 12;
+    for (int d = -2; d <= 2; d++) {
+        int li = idx + d;
+        if (li < 0 || li >= g_lyrics.n) continue;
+        int ly = cy + d * step;
+        if (d == 0)
+            text_centered(x + wmax / 2, ly, g_lyrics.lines[li].text, size, T->fg, wmax, 1);
+        else {
+            double a = (d == -1 || d == 1) ? 0.30 : 0.16;
+            text_centered(x + wmax / 2, ly, g_lyrics.lines[li].text, size - 3,
+                          tint(T->fg, a), wmax, 0);
+        }
+    }
 }
 
 /* ---------------- player page widgets ---------------- */
