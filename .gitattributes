@@ -1,5 +1,6 @@
 # 设备侧 bash 脚本与 Python 必须保持 LF(Windows 检出也不转 CRLF)
 *.sh   text eol=lf
+nanoctl text eol=lf
 *.py   text eol=lf
 *.md   text eol=lf
 LICENSE text eol=lf

@@ -1,0 +1,45 @@
+# MuMuPlayer · RG Nano(FunKey S 同硬件)交叉编译
+#
+# 一般不直接调用,由 Dev/tools/build_funkey.sh source 好 SDK 环境后执行:
+#   make -C Funkey -f Makefile.funkey
+#
+# 平台:FunKey SDK 2.3.0(arm-funkey-linux-musleabihf,gcc 10.2)
+# 全静态:产物不依赖任何系统库,原厂 glibc 固件与社区 musl 固件都能跑。
+# 注意:SDL 1.2 没有 SDL_zero(那是 SDL2 的);音频不要用 SDL_OpenAudio
+#       (它的 ALSA 后端是运行时 dlopen 系统 libasound,静态 musl 进程里混 libc 有风险),
+#       音频后续走自己的 /dev/snd ioctl(tinyalsa 思路)。
+
+PRG  = mumu
+SYS ?= /opt/FunKey-sdk-2.3.0/arm-funkey-linux-musleabihf/sysroot
+
+# 版本号基号与其它端一致(GW/H700/安卓 当前 1.0.12),出包脚本可覆盖;
+# 项目约定:版本号各位不得出现数字 4。
+MU_VERSION ?= 1.0.12
+
+SRC = $(wildcard src/*.c)
+
+CC ?= arm-funkey-linux-musleabihf-gcc
+CFLAGS ?=
+CFLAGS += -Wall -Wextra -std=gnu99 -O2 -static
+CFLAGS += -Iinclude -I"$(SYS)/usr/include"
+CFLAGS += -D_GNU_SOURCE -DMU_VERSION=\"$(MU_VERSION)\"
+
+LDFLAGS += -static
+# 静态链顺序:SDL_ttf 要 SDL,freetype 要 z/bz2/png
+LDLIBS   = -L"$(SYS)/usr/lib" -lSDL_ttf -lfreetype -lpng16 -lbz2 -lSDL -lpthread -lm -ldl -lz
+
+BUILD = build
+
+all: $(BUILD)/$(PRG)
+
+$(BUILD)/$(PRG): $(SRC) include/assets565.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) -o $@ $(SRC) $(LDFLAGS) $(LDLIBS)
+
+include/assets565.h:
+	cd .. && python3 Dev/tools/gen_rgn_assets.py || py -3 Dev/tools/gen_rgn_assets.py
+
+clean:
+	rm -rf $(BUILD)
+
+.PHONY: all clean

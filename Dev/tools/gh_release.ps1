@@ -1,7 +1,7 @@
-﻿# 把 Dev\release\ 里的发布包发到 GitHub Releases:**一个 tag / 一个 release,五个附件**
-# (H700 zip + MIYOO zip + Android zip + GW zip + Switch zip),各端版本号不一致直接 throw。
+﻿# 把 Dev\release\ 里的发布包发到 GitHub Releases:**一个 tag / 一个 release,六个附件**
+# (H700 zip + MIYOO zip + Android zip + GW zip + Switch zip + RGNANO zip),各端版本号不一致直接 throw。
 # 用法: powershell -ExecutionPolicy Bypass -File Dev\tools\gh_release.ps1 [-DryRun] [-ReplaceAssets] [-Only gw,switch] [-Proxy socks5h://127.0.0.1:10808]
-#  - -Only h700,miyoo,android,gw,switch : 只处理指定产品(单端重传时不用陪着上传 27MB 的安卓包)
+#  - -Only h700,miyoo,android,gw,switch,rgnano : 只处理指定产品(单端重传时不用陪着上传 27MB 的安卓包)
 # 说明:
 #  - 凭据用 git 的 Windows 凭据管理器里已存的那份(与 git push 同一份),脚本里不写 token;
 #  - 本机访问 github 走 v2rayN 的 socks5,可用 -Proxy 覆盖;
@@ -42,6 +42,10 @@ $vG = $gg.Matches[0].Groups[1].Value
 $gs = Select-String -Path (Join-Path $projRoot 'Switch\source\settings.h') -Pattern '#define MUMU_VERSION "([^"]+)"' | Select-Object -First 1
 if (-not $gs) { throw 'Switch\source\settings.h 里找不到 MUMU_VERSION' }
 $vS = $gs.Matches[0].Groups[1].Value
+# RG Nano 版的版本源头 = RG_NANO\Makefile.funkey 的 MU_VERSION
+$gr = Select-String -Path (Join-Path $projRoot 'RG_NANO\Makefile.funkey') -Pattern '^MU_VERSION \?= ([0-9.]+)' | Select-Object -First 1
+if (-not $gr) { throw 'RG_NANO\Makefile.funkey 里找不到 MU_VERSION' }
+$vR = $gr.Matches[0].Groups[1].Value
 # 单端热修(如 MIYOO 1.0.12a):H700 与安卓同基号、只有 MIYOO 末尾多一个字母后缀。
 # 这时单独建一个 tag v1.0.12a、只挂 MIYOO 包;H700 / 安卓 留在原基号的 release 里。
 $hotfixMiyoo = $false
@@ -56,6 +60,8 @@ if (-not ($vH -eq $vM -and $vM -eq $vA)) {
 if ($vG -ne $vH) { throw "GW 版本号与基号不一致: GW=$vG H700=$vH(改 GW\Makefile 的 CORE_VERSION 后重新出包)" }
 # Switch 版也跟基号走
 if ($vS -ne $vH) { throw "Switch 版本号与基号不一致: Switch=$vS H700=$vH(改 Switch\source\settings.h 的 MUMU_VERSION 后重新出包)" }
+# RG Nano 版也跟基号走
+if ($vR -ne $vH) { throw "RG Nano 版本号与基号不一致: RG_NANO=$vR H700=$vH(改 RG_NANO\Makefile.funkey 的 MU_VERSION 后重新出包)" }
 $baseVer = $vH
 
 # 取更新日志小节:标题行之后,到下一个 "^v<数字>" 行之前
@@ -80,6 +86,8 @@ if (-not $changesM) { $changesM = $changes }
 # G&W 版的更新日志在单独的文件里(它不进 H700 那份 Updata.txt)
 $changesG = Get-Section (Join-Path $PSScriptRoot 'updata-gw.txt') $vG
 $changesS = Get-Section (Join-Path $PSScriptRoot 'updata-switch.txt') $vS
+# RG Nano 版的更新日志也在单独的文件里
+$changesR = Get-Section (Join-Path $PSScriptRoot 'updata-rgnano.txt') $vR
 
 # 每个产品按自己的版本号归到对应 release:
 #   基号 release(v$baseVer):H700 / Android / GW(非热修时再加 MIYOO)
@@ -91,21 +99,24 @@ $instA = '解压 `MuMuPlayer-Android v' + $baseVer + '.zip`,把里面的 apk 传
 $instG = '解压 `MuMuPlayer-GW v'   + $vG + '.zip` 到 SD 卡根目录(得到 `homebrews/MuMuPlayer.bin`),开机后在自制程序(Homebrews)里选 "MuMuPlayer";歌曲放 `music\`,同名 `.lrc` 当歌词。与机器原有的 MusicPlayer 互不影响。'
 $instM = '解压 `MuMuPlayer-MIYOO v' + $vM + '.zip` 到 SD 卡根目录(得到 `App/MuMuPlayer/`),启动器(RApp/dmenu)里出现 "MuMuPlayer"。'
 $instS = '把 `MuMuPlayer-Switch v' + $vS + '.zip` 里的 `switch` 文件夹整个复制到 Switch 的 SD 卡根目录(得到 `switch\MuMuPlayer.nro`),进 hbmenu 启动 "MuMuPlayer";歌曲放 SD 卡的 `music\` 文件夹(部分 Switch 的 exFAT 读不了中文/日文文件名,请改拼音/英文名)。'
+$instR = '把 `MuMuPlayer-RGNANO v' + $vR + '.zip` 解压到 TF 卡根目录(得到 `Applications/MuMuPlayer.opk`),开机在应用列表(gmenu2x)里进入 "MuMuPlayer";音乐放卡上 `Music\` 目录,封面/歌词自动读内嵌与同名 .lrc。'
 
 $miyooSection = if ($hotfixMiyoo) { "" } else { "### MIYOO Flip 355`n$instM`n`n" }
 # 热修时基号 release 里仍挂着 MIYOO 的旧包,正文里点一句免得认错版本
 $miyooNote = if ($hotfixMiyoo) { "> MIYOO 请去 **v$vM**(热修版,修了耳机 0% 音量时的电流声);本页那个 MIYOO 包是旧版。`n`n" } else { "" }
-$relNameBase  = if ($hotfixMiyoo) { "MuMuPlayer v$baseVer (H700 / Android / Game & Watch / Switch)" }
-                else { "MuMuPlayer v$baseVer (H700 / MIYOO / Android / Game & Watch / Switch)" }
+$relNameBase  = if ($hotfixMiyoo) { "MuMuPlayer v$baseVer (H700 / Android / Game & Watch / Switch / RG Nano)" }
+                else { "MuMuPlayer v$baseVer (H700 / MIYOO / Android / Game & Watch / Switch / RG Nano)" }
 $bodyBase = $miyooNote + "## 安装`n" +
             "### H700(ANBERNIC RG34XX-SP)`n$instH`n`n" +
             $miyooSection +
             "### Android`n$instA`n`n" +
             "### Game & Watch(Retro-Go SD)`n$instG`n`n" +
             "### Nintendo Switch(libnx)`n$instS`n`n" +
+            "### RG Nano(ANBERNIC RG Nano,全志 V3s)`n$instR`n`n" +
             "## 更新日志`n$changes`n" +
             $(if ($changesG) { "`n## 更新日志 · Game & Watch 版`n$changesG`n" } else { "" }) +
             $(if ($changesS) { "`n## 更新日志 · Switch 版`n$changesS`n" } else { "" }) +
+            $(if ($changesR) { "`n## 更新日志 · RG Nano 版`n$changesR`n" } else { "" }) +
             "`n每个包内都带 Readme.txt 与 Updata.txt;完整历史见仓库 Dev/tools/Updata.txt 与 GW/CHANGELOG.md。本项目以 GPL-3.0 发布,包内含 LICENSE。"
 
 $items = @(
@@ -117,13 +128,15 @@ $items = @(
        zip = Join-Path $relDir "MuMuPlayer-GW v$vG.zip" }
     @{ tag = "v$baseVer"; name = $relNameBase; body = $bodyBase
        zip = Join-Path $relDir "MuMuPlayer-Switch v$vS.zip" }
+    @{ tag = "v$baseVer"; name = $relNameBase; body = $bodyBase
+       zip = Join-Path $relDir "MuMuPlayer-RGNANO v$vR.zip" }
 )
 if ($hotfixMiyoo) {
     # 热修版:MIYOO 单独一个 tag,正文里点一句其它端在基号 release
     $bodyM = "## 安装`n" +
              "### MIYOO Flip 355`n$instM`n`n" +
              "## 更新日志`n$changesM`n`n" +
-             "本次只更新 MIYOO(热修版);H700 / Android / Game & Watch 在 v$baseVer 的 release 里。`n" +
+             "本次只更新 MIYOO(热修版);H700 / Android / Game & Watch / Switch / RG Nano 在 v$baseVer 的 release 里。`n" +
              "包内带 Readme.txt 与 Updata.txt;完整历史见仓库 Dev/tools/Updata.txt。本项目以 GPL-3.0 发布,包内含 LICENSE。"
     $items += @{ tag = "v$vM"; name = "MuMuPlayer MIYOO v$vM (hotfix)"; body = $bodyM
                  zip = Join-Path $relDir "MuMuPlayer-MIYOO v$vM.zip" }
@@ -148,7 +161,7 @@ if ($Only) {
         $m = [regex]::Match($_.zip, 'MuMuPlayer-([A-Za-z0-9]+)\s')
         $m.Success -and ($pick -contains $m.Groups[1].Value.ToLower())
     })
-    if (-not $items) { throw "-Only '$Only' 没匹配到任何包(可用 h700 / miyoo / android / gw / switch)" }
+    if (-not $items) { throw "-Only '$Only' 没匹配到任何包(可用 h700 / miyoo / android / gw / switch / rgnano)" }
     Write-Output ("-Only: " + (($items | ForEach-Object { Split-Path $_.zip -Leaf }) -join ', '))
 }
 

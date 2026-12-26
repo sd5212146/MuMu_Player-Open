@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=MuMuPlayer
+Name[ch]=音乐播放器
+Comment=Music player with vinyl UI
+Comment[ch]=唱机音乐播放器
+Exec=mumu
+Icon=MuMuPlayer
+Type=Application
+Categories=media;
+StartupNotify=true
+Terminal=false

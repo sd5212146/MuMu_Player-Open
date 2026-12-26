@@ -28,3 +28,7 @@ Switch/include/
 Switch/data/
 # 本地一键推送(含 Switch IP,同 MuMuTV 的 Push bat 不入库)
 Push MuMuPlayer.bat
+
+# RG Nano (FunKey SDK) 构建产物:由 Dev/tools/build_funkey.ps1 + gen_rgn_assets.py 重建
+RG_NANO/build/
+RG_NANO/dist/

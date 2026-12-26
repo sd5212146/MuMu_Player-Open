@@ -2,7 +2,7 @@
 
 # MuMuPlayer
 
-面向复古掌机 / 嵌入式 Linux / Android、任天堂 Game & Watch 与 Nintendo Switch 的本地音乐播放器，五端统一版本 **1.0.12**。
+面向复古掌机 / 嵌入式 Linux / Android、任天堂 Game & Watch、Nintendo Switch 与 ANBERNIC RG Nano 的本地音乐播放器，六端统一版本 **1.0.12**。
 
 H700 / MIYOO 版核心是设备上已有的 `mpv`（JSON IPC 控制播放），界面用 SDL2 + Pillow 自绘，
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
@@ -11,6 +11,9 @@ Game & Watch 版（刷 Retro-Go SD 固件的复刻机）是裸机 homebrew：不
 minimp3 解码 + 320×240 自绘 UI，源码在 [`GW/`](GW/README.md)。
 Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字体渲染 + 触摸屏，
 界面与功能 1:1 移植自 H700 掌机版，源码在 [`Switch/`](Switch/)。
+ANBERNIC RG Nano 版（全志 V3s，240×240）以 Game & Watch 版为蓝本移植：单个全静态 musl 可执行文件
+（`.opk` 约 0.8 MB，不依赖固件库），SDL 1.2 + 系统字体自绘界面、直写 ALSA，完全离线不联网；
+源码在 [`RG_NANO/`](RG_NANO/README.md)。
 
 > ### ⚠️ Nintendo Switch 版文件名必须用 拼音 / 英文
 > 部分 Switch 的 exFAT 读取层读不了中文 / 日文 / emoji 文件名，这类文件在机器上会直接“看不见”。
@@ -19,7 +22,7 @@ Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字
 > （同规则也适用于 MuMuVideo 的 Switch 版：那边直接以文件名显示标题。）
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0.12-2196F3?style=flat-square" alt="version 1.0.12">
-  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W%20%C2%B7%20Switch-4CAF50?style=flat-square" alt="five devices">
+  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W%20%C2%B7%20Switch%20%C2%B7%20RG%20Nano-4CAF50?style=flat-square" alt="six devices">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square" alt="GPL-3.0">
   <img src="https://img.shields.io/github/v/release/sd5212146/MuMu_Player-Open?style=flat-square&label=release" alt="release">
 </p>
@@ -54,6 +57,19 @@ Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字
   </tr>
 </table>
 
+### RG Nano 版（全志 V3s 静态 opk，240×240）
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/rgnano-player.jpg" alt="MuMuPlayer RG Nano 播放页" width="240"></td>
+    <td align="center"><img src="docs/screenshots/rgnano-fullscreen.jpg" alt="MuMuPlayer RG Nano 全屏歌词" width="240"></td>
+  </tr>
+  <tr>
+    <td align="center">播放页：封面 + 歌词 + 5 按钮栏（播放模式图标）</td>
+    <td align="center">全屏播放：封面直铺 + 描边歌词层</td>
+  </tr>
+</table>
+
 ### H700 / MIYOO 掌机版
 
 <p align="center">
@@ -73,8 +89,9 @@ Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字
 | 安卓掌机 / 手机（能自己装 APK 的） | [MuMuPlayer-Android v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Android.v1.0.12.zip) | 26 MB |
 | 任天堂 Game & Watch 复刻机（刷 Retro-Go SD，320×240） | [MuMuPlayer-GW v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-GW.v1.0.12.zip) | 0.08 MB |
 | Nintendo Switch（已破机 / hbmenu，1280×720） | [MuMuPlayer-Switch v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Switch.v1.0.12.zip) | 8 MB |
+| ANBERNIC RG Nano（240×240 袖珍金属小机） | [MuMuPlayer-RGNANO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-RGNANO.v1.0.12.zip) | 0.8 MB |
 
-不确定自己是哪台？能装 APK 的就是安卓；开机后屏幕 720×480、机身是 ANBERNIC 的就是 H700；640×480 的翻盖机就是 MIYOO。
+不确定自己是哪台？能装 APK 的就是安卓；开机后屏幕 720×480、机身是 ANBERNIC 的就是 H700；640×480 的翻盖机就是 MIYOO；240×240 的袖珍金属小机（ANBERNIC RG Nano）就是 RG Nano。
 
 ### 三分钟装好（照这个顺序做就行）
 
@@ -114,7 +131,18 @@ Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字
 3. 歌曲放卡上的 `music` 目录（⚠ 部分 Switch 的 exFAT 读不了中文/日文文件名，请改拼音/英文名；播放时显示的歌名来自文件内置标签，不受影响）
 4. 支持手柄与触摸屏；删掉 `switch\MuMuPlayer.nro` 就是卸载，不影响系统与游戏
 
+**RG Nano（ANBERNIC RG Nano）**
+
+1. 关机取出 TF 卡插电脑，把 `MuMuPlayer-RGNANO v1.0.12.zip` 里的 `Applications` 文件夹复制到卡根目录（得到 `Applications\MuMuPlayer.opk`）
+2. 卡插回机器开机，在应用列表（gmenu2x）里找到 MuMuPlayer 按 A 启动
+3. 音乐放进卡上 `Music` 目录（`.mp3` / `.wav`，同名 `.lrc` 自动当歌词，封面读内嵌与同目录图片）
+4. 电源键 = 锁屏播放（黑屏继续放，双击 L/R 切歌）、SELECT = 全屏播放、START = 选项菜单；设置里内置按键说明
+
 ## 🆕 v1.0.12 更新了什么
+
+- **新增 RG Nano 版**（本次首次公开）：ANBERNIC RG Nano（全志 V3s / 240×240）静态 opk，以 G&W 版为蓝本移植；
+  三页骨架、8 套皮肤（默认赛博蓝）、中英双语、音乐库带封面缩略图、全屏播放（无色罩原封面 + 歌词层 + 圆角底框控件）、
+  电源键锁屏播放（黑屏继续、`L/R` 双击切歌）、记住最后一首歌与音量（开机直接进播放页）；完全不联网
 
 - **新增 Nintendo Switch 版**（本次首次公开）：libnx 纯 C，FFmpeg 解码 + FreeType 渲染，界面 1:1 移植 H700；
   含触摸屏操作、中英双语、在线歌词 5 源（网易云 / QQ / 酷狗 / 咪咕 / LRCLIB）+ 在线封面（iTunes / 网易云 / Deezer）、
@@ -154,22 +182,22 @@ Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字
 
 ## 各端功能对照
 
-| 能力 | H700 | MIYOO Flip 355 | Android | Game & Watch | Nintendo Switch |
-| --- | --- | --- | --- | --- | --- |
-| 解码核心 | 设备自带 `mpv` | 设备自带 `mpv` | Media3 / ExoPlayer | **minimp3（裸机手写）** | **FFmpeg（libnx）** |
-| 格式 | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | 同左 | 系统支持的常见格式 | **mp3 / wav** | mp3 / flac / wav / m4a / aac / ogg / opus… |
-| 界面 | SDL2 + Pillow 自绘（720×480） | SDL2 + Pillow（640×480） | Jetpack Compose | 自绘 320×240 + 点阵字库 | 自绘 1280×720 + FreeType 系统字体 |
-| 封面 | 内嵌 / 同目录图片 / 在线获取 | 内嵌 / 同目录图片 / 在线 | 内嵌 / 文件夹 / 在线 | 内嵌 JPEG / PNG | 内嵌 / 同目录 / 在线（iTunes / 网易云 / Deezer） |
-| 歌词 | 本地 `.lrc` + 在线多源 | 本地 `.lrc` + 在线 | 本地 + 在线 | **仅本地 `.lrc`** | 本地 `.lrc` + 在线 5 源 |
-| 搜索 | 屏上键盘 + 拼音首字母 | ✓ | ✓ | ✗（机身按键太少） | ✓ 屏上键盘 + 拼音首字母 |
-| 均衡器 / 倍速 / 睡眠定时 | ✓ | ✓ | ✓ | ✗ | 均衡器 / 睡眠定时（无倍速） |
-| 收藏 / 排序 / 断点续播 / 记住目录 | ✓ | ✓ | ✓ | ✓ | ✓ |
-| 皮肤 | 多套 | 多套 | 跟随系统 + 多套 | 8 套（默认粉白） | 7 套 |
-| 中英双语 | ✓ | ✓ | ✓ | ✗ | ✓ |
-| 触摸屏 | ✗ | ✗ | ✓ | ✗ | ✓ |
-| 联网 | 仅取歌词 / 封面时 | 同左 | 同左 | **完全不联网** | 仅取歌词 / 封面时 |
-| 锁屏控件 / 通知栏 / 桌面小组件 | ✗ | ✗ | ✓ | ✗ | ✗ |
-| 运行环境 | 嵌入式 Linux | 嵌入式 Linux | Android 9+ | Retro-Go SD 固件（STM32H7） | **Nintendo Switch（homebrew / libnx）** |
+| 能力 | H700 | MIYOO Flip 355 | Android | Game & Watch | Nintendo Switch | RG Nano |
+| --- | --- | --- | --- | --- | --- | --- |
+| 解码核心 | 设备自带 `mpv` | 设备自带 `mpv` | Media3 / ExoPlayer | **minimp3（裸机手写）** | **FFmpeg（libnx）** | **minimp3 + 直写 ALSA（静态 musl）** |
+| 格式 | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | 同左 | 系统支持的常见格式 | **mp3 / wav** | mp3 / flac / wav / m4a / aac / ogg / opus… | **mp3 / wav** |
+| 界面 | SDL2 + Pillow 自绘（720×480） | SDL2 + Pillow（640×480） | Jetpack Compose | 自绘 320×240 + 点阵字库 | 自绘 1280×720 + FreeType 系统字体 | 自绘 240×240（SDL 1.2 + 系统字体） |
+| 封面 | 内嵌 / 同目录图片 / 在线获取 | 内嵌 / 同目录图片 / 在线 | 内嵌 / 文件夹 / 在线 | 内嵌 JPEG / PNG | 内嵌 / 同目录 / 在线（iTunes / 网易云 / Deezer） | 内嵌 / 同目录图片（列表也有缩略图） |
+| 歌词 | 本地 `.lrc` + 在线多源 | 本地 `.lrc` + 在线 | 本地 + 在线 | **仅本地 `.lrc`** | 本地 `.lrc` + 在线 5 源 | **仅本地 `.lrc`**（UTF-8 / GB2312） |
+| 搜索 | 屏上键盘 + 拼音首字母 | ✓ | ✓ | ✗（机身按键太少） | ✓ 屏上键盘 + 拼音首字母 | ✗ |
+| 均衡器 / 倍速 / 睡眠定时 | ✓ | ✓ | ✓ | ✗ | 均衡器 / 睡眠定时（无倍速） | ✗ |
+| 收藏 / 排序 / 断点续播 / 记住目录 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓（另记音量，开机直进播放页） |
+| 皮肤 | 多套 | 多套 | 跟随系统 + 多套 | 8 套（默认粉白） | 7 套 | 8 套（默认赛博蓝） |
+| 中英双语 | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ |
+| 触摸屏 | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ |
+| 联网 | 仅取歌词 / 封面时 | 同左 | 同左 | **完全不联网** | 仅取歌词 / 封面时 | **完全不联网** |
+| 锁屏控件 / 通知栏 / 桌面小组件 | ✗ | ✗ | ✓ | ✗ | ✗ | ✗（机身电源键锁屏播放） |
+| 运行环境 | 嵌入式 Linux | 嵌入式 Linux | Android 9+ | Retro-Go SD 固件（STM32H7） | **Nintendo Switch（homebrew / libnx）** | **ANBERNIC RG Nano（全志 V3s，静态 opk）** |
 
 ## 按键（H700 / MIYOO 掌机版）
 
@@ -205,6 +233,24 @@ Nintendo Switch 版是 libnx 纯 C homebrew：FFmpeg 解码 + FreeType 系统字
 > 机器上的丝印与系统枚举名并不完全对应（例如物理 SELECT 在固件里是 `Y`），
 > 程序里按实测结果映射；设备上设置页内置一页「按键说明」。
 
+### RG Nano 版按键（机身丝印名）
+
+| 按键 | 音乐库 | 播放页 / 全屏 |
+| --- | --- | --- |
+| `A` | 进入 / 播放 | 播放 / 暂停 |
+| `B` | 返回（根页再按退出） | 全屏 / 信息 / 歌词 → 播放页；播放页 → 音乐库 |
+| `X` | 收藏当前项 | 收藏（红心） |
+| `Y` | 切换排序（名称↑ / 名称↓ / 大小↓） | 切换播放模式（图标） |
+| `L / R` | 单击：切页 · 双击：上一曲 / 下一曲 | 同左（全屏里单击不切页） |
+| `SELECT` | 全屏播放当前曲 | 全屏开 / 关 |
+| `START` | 选项菜单 | 选项菜单；全屏里切 歌词层 / 封面图 |
+| 电源键 | 锁屏 / 亮屏 | 锁屏 / 亮屏（黑屏时 `A` 暂停、`L/R` 双击切歌） |
+| 上 / 下 | 选曲 | 音量（长按连续调） |
+| 左 / 右 | 翻页 | ±5 秒（长按快进 / 快退） |
+
+> 机身电源键在系统里对应 `MENU`(KEY_Q)，选项菜单因此挪到 `START`(KEY_S)；
+> `SELECT` 对应 `FN`(KEY_K)。机器上设置页内置一页「按键说明」。
+
 ## 仓库结构
 
 ```
@@ -213,6 +259,7 @@ miyoo/               MIYOO Flip 355（640×480）源码
 android/             Android 版（Android 9+，适配 RG Rotate、兼容其他安卓设备）源码，Kotlin + Jetpack Compose
 GW/                  任天堂 Game & Watch 版（Retro-Go SD 自制程序）源码
 Switch/              Nintendo Switch 版（libnx 纯 C homebrew）源码
+RG_NANO/             ANBERNIC RG Nano 版（全志 V3s，240×240，静态 musl opk）源码
 Dev/
 ├── tools/           构建/部署/自检脚本、Readme 与更新日志的源文件
 ├── deps/            随包依赖（sdl2.zip / pillow.tar.gz）
@@ -257,17 +304,18 @@ meta/cover.py        封面获取
 | 远程命令 | `rc.ps1` / `put.ps1` / `get.ps1` / `runsh.ps1` | `adbsh.ps1` |
 
 - 出包只依赖本仓库：`Dev/tools/readme-*.txt` 是包内 Readme 的源文件，`Dev/deps/` 的依赖包会一起打进 zip。
-- 发 GitHub Release：`Dev\tools\gh_release.ps1`（把 `Dev\release\` 三个包发到**同一个** release（tag `v<版本>`），说明自动取 `Updata.txt` 当前版本小节，三端版本号不一致会直接报错；已存在则不重建，只同步说明并补缺的附件；`-DryRun` 预览，`-ReplaceAssets` 删旧附件重传）。
+- 发 GitHub Release：`Dev\tools\gh_release.ps1`（把 `Dev\release\` 里的各端发布包发到**同一个** release（tag `v<版本>`，现为六个附件），说明自动取 `Updata.txt` / `updata-*.txt` 的当前版本小节，各端版本号不一致会直接报错；已存在则不重建，只同步说明并补缺的附件；`-DryRun` 预览，`-ReplaceAssets` 删旧附件重传）。
 - 脚本里的设备地址 / 序列号 / 口令是作者开发机的默认值，**请按自己的设备修改**（`rc.ps1`、`put.ps1`、`get.ps1`、`push_key.ps1` 的 `-Ip` / 口令，`deploy_miyoo.ps1`、`adbsh.ps1` 的序列号）。
 - H700 脚本依赖 [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell 模块；MIYOO 脚本需要 adb（建议 platform-tools 1.0.41+）。
 - 自检脚本会临时改设备上的设置/队列数据并在结束时还原，不改坏用户配置。
 - Android 版（`android/`）：用 Android Studio 打开该目录，或命令行 `cd android && ./gradlew assembleDebug`（Windows 用 `gradlew.bat`）；release 签名需自备 `keystore.properties` 与 `.jks`（不入库，字段见 `android/app/build.gradle`）。
 - Game & Watch 版（`GW/`）：在 WSL 里用 Arm GNU Toolchain 13.3 编译（`Dev/tools/build_music.sh`），出包 `Dev\tools\make_release_gw.ps1 -Version x.y.z`（加 `-Deploy -Card F` 直接拷到 TF 卡）。
 - Nintendo Switch 版（`Switch/`）：在 WSL 里用 devkitPro / libnx 编译（`Dev/tools/build_switch.sh`，产物 `Switch/MuMuPlayer.nro`），出包 `Dev\tools\make_release_switch.ps1`（净编译 DEBUG_CMD=0 后打包，打包完自动回到可调试的 debug 版）。
+- RG Nano 版（`RG_NANO/`）：在 WSL 里用 FunKey SDK 2.3.0 交叉编译（`Dev/tools/build_funkey.ps1`，全静态 musl，产物 `RG_NANO/dist/MuMuPlayer.opk`），出包 `Dev\tools\make_release_rgnano.ps1`。
 
 ## 许可证
 
-本项目（含 `h700/`、`miyoo/`、`android/`）以 **GNU General Public License v3.0（GPL-3.0）** 发布，完整条款见 [`LICENSE`](LICENSE)（版权归 MuMuPlayer 作者所有）。
+本项目（含 `h700/`、`miyoo/`、`android/`、`GW/`、`Switch/`、`RG_NANO/`）以 **GNU General Public License v3.0（GPL-3.0）** 发布，完整条款见 [`LICENSE`](LICENSE)（版权归 MuMuPlayer 作者所有）。
 
 - ✅ **可以**：自由使用、修改、分发，包括用于个人或商业用途。
 - ⚠️ **对外分发本程序或其修改版 / 衍生作品时，必须同样以 GPL-3.0 开源**（附带源码或有效的源码获取途径），保留原作者版权与许可证声明，并说明你改了什么。
@@ -286,12 +334,13 @@ meta/cover.py        封面获取
 
 <p align="center"><a href="#chinese">中文</a> | <b>English</b></p>
 
-A local music player for retro handhelds, embedded Linux, Android, the Nintendo Game & Watch and the Nintendo Switch, with all five editions sharing version **1.0.12**.
+A local music player for retro handhelds, embedded Linux, Android, the Nintendo Game & Watch, the Nintendo Switch and the ANBERNIC RG Nano, with all six editions sharing version **1.0.12**.
 
 On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
 The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
 The Game & Watch edition (a reissued unit flashed with Retro-Go SD) is bare-metal homebrew: no mpv, no Python — minimp3 decoding plus a hand-drawn 320×240 UI, source under [`GW/`](GW/README.md).
 The Nintendo Switch edition is libnx pure-C homebrew: FFmpeg decoding + FreeType system-font rendering + touch input, a 1:1 port of the H700 handheld UI, source under [`Switch/`](Switch/).
+The ANBERNIC RG Nano edition (Allwinner V3s, 240×240) is ported from the Game & Watch edition: a single fully static musl executable (a ~0.8 MB `.opk`, no firmware libraries required), SDL 1.2 + system font UI with direct ALSA output, completely offline; source under [`RG_NANO/`](RG_NANO/README.md).
 
 > ### ⚠️ Nintendo Switch build: file names must be pinyin / English
 > Some Switch consoles have an exFAT layer that cannot read Chinese / Japanese / emoji file names — such files stay invisible on the device.
@@ -300,7 +349,7 @@ The Nintendo Switch edition is libnx pure-C homebrew: FFmpeg decoding + FreeType
 > (The same rule applies to the MuMuVideo Switch build, where the file name itself is the displayed title.)
 <p align="center">
   <img src="https://img.shields.io/badge/version-1.0.12-2196F3?style=flat-square" alt="version 1.0.12">
-  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W%20%C2%B7%20Switch-4CAF50?style=flat-square" alt="five devices">
+  <img src="https://img.shields.io/badge/devices-H700%20%C2%B7%20MIYOO%20%C2%B7%20Android%20%C2%B7%20G%26W%20%C2%B7%20Switch%20%C2%B7%20RG%20Nano-4CAF50?style=flat-square" alt="six devices">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square" alt="GPL-3.0">
   <img src="https://img.shields.io/github/v/release/sd5212146/MuMu_Player-Open?style=flat-square&label=release" alt="release">
 </p>
@@ -335,6 +384,19 @@ The Nintendo Switch edition is libnx pure-C homebrew: FFmpeg decoding + FreeType
   </tr>
 </table>
 
+### RG Nano (Allwinner V3s, static opk, 240×240)
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/rgnano-player.jpg" alt="MuMuPlayer RG Nano player" width="240"></td>
+    <td align="center"><img src="docs/screenshots/rgnano-fullscreen.jpg" alt="MuMuPlayer RG Nano fullscreen lyrics" width="240"></td>
+  </tr>
+  <tr>
+    <td align="center">Player: cover + lyrics + 5-button bar (play-mode icon)</td>
+    <td align="center">Fullscreen: edge-to-edge cover + outlined lyrics</td>
+  </tr>
+</table>
+
 ### H700 / MIYOO handhelds
 
 <p align="center">
@@ -354,8 +416,9 @@ The Nintendo Switch edition is libnx pure-C homebrew: FFmpeg decoding + FreeType
 | Android handheld / phone (anything that installs APKs) | [MuMuPlayer-Android v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Android.v1.0.12.zip) | 26 MB |
 | Nintendo Game & Watch reissue (Retro-Go SD firmware, 320×240) | [MuMuPlayer-GW v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-GW.v1.0.12.zip) | 0.08 MB |
 | Nintendo Switch (custom firmware / hbmenu, 1280×720) | [MuMuPlayer-Switch v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Switch.v1.0.12.zip) | 8 MB |
+| ANBERNIC RG Nano (palm-sized metal mini handheld, 240×240) | [MuMuPlayer-RGNANO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-RGNANO.v1.0.12.zip) | 0.8 MB |
 
-Not sure which one you have? If it installs APKs it is Android; 720×480 with an ANBERNIC shell is H700; a 640×480 clamshell is MIYOO.
+Not sure which one you have? If it installs APKs it is Android; 720×480 with an ANBERNIC shell is H700; a 640×480 clamshell is MIYOO; a 240×240 palm-sized metal mini handheld (ANBERNIC RG Nano) is RG Nano.
 
 ### Three-minute setup (follow it in order)
 
@@ -395,7 +458,16 @@ Not sure which one you have? If it installs APKs it is Android; 720×480 with an
 3. Put music into the `music` folder (⚠ some Switch exFAT stacks can't read CJK file names — rename them to pinyin/English; the displayed song title comes from the file's embedded tags and is unaffected)
 4. Gamepad and touch both supported; deleting `switch\MuMuPlayer.nro` uninstalls it without touching the system or games
 
+**RG Nano (ANBERNIC RG Nano)**
+
+1. Power off, take out the TF card and plug it into a PC; copy the `Applications` folder from `MuMuPlayer-RGNANO v1.0.12.zip` to the card root (you get `Applications\MuMuPlayer.opk`)
+2. Put the card back and boot; open MuMuPlayer from the app list (gmenu2x) with A
+3. Put music into the `Music` folder on the card (`.mp3` / `.wav`; a matching `.lrc` is used as lyrics, covers come from embedded art or sidecar images)
+4. Power button = lock-screen playback (screen off, keep playing, double-tap L/R to skip), SELECT = fullscreen, START = options menu; a key guide is built into Settings
+
 ## 🆕 What's new in v1.0.12
+
+- **New RG Nano edition** (public for the first time): ANBERNIC RG Nano (Allwinner V3s / 240×240) static opk ported from the G&W edition — three-page shell, 8 skins (cyber blue default), Chinese / English, cover thumbnails in the library, fullscreen playback (no colour mask, raw cover + lyrics layer + rounded control panel), power-button lock-screen playback (screen off, double-tap L/R to skip), remembers the last track and volume (boots straight into the player page); fully offline
 
 - **New Nintendo Switch edition** (public for the first time): libnx pure C, FFmpeg decode + FreeType rendering, a 1:1 port of the H700 UI; touch input, Chinese / English bilingual, 5 online lyrics sources (NetEase / QQ / KuGou / Migu / LRCLIB) + online covers (iTunes / NetEase / Deezer), 10-band EQ, on-screen search keyboard with pinyin initials, full-screen lyrics layer
 - **New Game & Watch edition** (public for the first time): Library / Player / Settings shell, 8 skins,
@@ -431,22 +503,22 @@ Older entries live in [`Dev/tools/Updata.txt`](Dev/tools/Updata.txt); extra Andr
 
 ## Feature matrix by edition
 
-| Capability | H700 | MIYOO Flip 355 | Android | Game & Watch | Nintendo Switch |
-| --- | --- | --- | --- | --- | --- |
-| Decoder | device `mpv` | device `mpv` | Media3 / ExoPlayer | **minimp3, bare metal** | **FFmpeg (libnx)** |
-| Formats | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | same | common system formats | **mp3 / wav** | mp3 / flac / wav / m4a / aac / ogg / opus… |
-| UI | SDL2 + Pillow custom drawing (720×480) | SDL2 + Pillow (640×480) | Jetpack Compose | hand-drawn 320×240 + bitmap fonts | hand-drawn 1280×720 + FreeType system fonts |
-| Album art | embedded / sidecar / online | embedded / sidecar / online | embedded / folder / online | embedded JPEG / PNG | embedded / sidecar / online (iTunes / NetEase / Deezer) |
-| Lyrics | local `.lrc` + several online sources | local `.lrc` + online | local + online | **local `.lrc` only** | local `.lrc` + 5 online sources |
-| Search | on-screen keyboard + pinyin initials | ✓ | ✓ | ✗ (too few buttons) | ✓ on-screen keyboard + pinyin |
-| Equalizer / speed / sleep timer | ✓ | ✓ | ✓ | ✗ | EQ / sleep timer (no speed) |
-| Favourites / sorting / resume / remember folder | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Skins | several | several | system + several | 8 (pink/white default) | 7 |
-| Chinese / English | ✓ | ✓ | ✓ | ✗ | ✓ |
-| Touch | ✗ | ✗ | ✓ | ✗ | ✓ |
-| Network | only for lyrics / covers | same | same | **never connects** | only for lyrics / covers |
-| Lock-screen controls / notification / widget | ✗ | ✗ | ✓ | ✗ | ✗ |
-| Runtime | embedded Linux | embedded Linux | Android 9+ | Retro-Go SD firmware (STM32H7) | **Nintendo Switch (homebrew / libnx)** |
+| Capability | H700 | MIYOO Flip 355 | Android | Game & Watch | Nintendo Switch | RG Nano |
+| --- | --- | --- | --- | --- | --- | --- |
+| Decoder | device `mpv` | device `mpv` | Media3 / ExoPlayer | **minimp3, bare metal** | **FFmpeg (libnx)** | **minimp3 + direct ALSA (static musl)** |
+| Formats | mp3 / flac / ape / wav / ogg / aac / m4a / wma… | same | common system formats | **mp3 / wav** | mp3 / flac / wav / m4a / aac / ogg / opus… | **mp3 / wav** |
+| UI | SDL2 + Pillow custom drawing (720×480) | SDL2 + Pillow (640×480) | Jetpack Compose | hand-drawn 320×240 + bitmap fonts | hand-drawn 1280×720 + FreeType system fonts | hand-drawn 240×240 (SDL 1.2 + system font) |
+| Album art | embedded / sidecar / online | embedded / sidecar / online | embedded / folder / online | embedded JPEG / PNG | embedded / sidecar / online (iTunes / NetEase / Deezer) | embedded / sidecar (thumbnails in the list too) |
+| Lyrics | local `.lrc` + several online sources | local `.lrc` + online | local + online | **local `.lrc` only** | local `.lrc` + 5 online sources | **local `.lrc` only** (UTF-8 / GB2312) |
+| Search | on-screen keyboard + pinyin initials | ✓ | ✓ | ✗ (too few buttons) | ✓ on-screen keyboard + pinyin | ✗ |
+| Equalizer / speed / sleep timer | ✓ | ✓ | ✓ | ✗ | EQ / sleep timer (no speed) | ✗ |
+| Favourites / sorting / resume / remember folder | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (plus volume; boots into player page) |
+| Skins | several | several | system + several | 8 (pink/white default) | 7 | 8 (cyber blue default) |
+| Chinese / English | ✓ | ✓ | ✓ | ✗ | ✓ | ✓ |
+| Touch | ✗ | ✗ | ✓ | ✗ | ✓ | ✗ |
+| Network | only for lyrics / covers | same | same | **never connects** | only for lyrics / covers | **never connects** |
+| Lock-screen controls / notification / widget | ✗ | ✗ | ✓ | ✗ | ✗ | ✗ (power-button lock-screen playback) |
+| Runtime | embedded Linux | embedded Linux | Android 9+ | Retro-Go SD firmware (STM32H7) | **Nintendo Switch (homebrew / libnx)** | **ANBERNIC RG Nano (Allwinner V3s, static opk)** |
 
 ## Controls (H700 / MIYOO handhelds)
 
@@ -483,6 +555,24 @@ The settings home page is fixed to six entries: **Display / Audio / Function / L
 > SELECT arrives as `Y`), so the app maps them from measured behaviour; the Settings
 > page ships a built-in key guide.
 
+### RG Nano buttons (labels printed on the shell)
+
+| Button | Library | Player / fullscreen |
+| --- | --- | --- |
+| `A` | enter / play | play / pause |
+| `B` | back (quits at the root page) | fullscreen / info / lyrics → player; player → library |
+| `X` | favourite current item | favourite (heart) |
+| `Y` | cycle sort order (name↑ / name↓ / size↓) | cycle play mode (icon) |
+| `L / R` | tap: page · double-tap: previous / next track | same (single tap does nothing in fullscreen) |
+| `SELECT` | play current track in fullscreen | fullscreen on / off |
+| `START` | options menu | options menu; in fullscreen toggles lyrics / cover layer |
+| Power | lock / wake | lock / wake (while locked `A` pauses, double-tap `L/R` skips) |
+| Up / Down | select | volume (hold to repeat) |
+| Left / Right | page | ±5 s (hold: rewind / fast-forward) |
+
+> The power button arrives as `MENU` (KEY_Q) in the firmware, so the options menu moved to
+> `START` (KEY_S); `SELECT` arrives as `FN` (KEY_K). A key guide is built into Settings.
+
 ## Repository Structure
 
 ```
@@ -491,6 +581,7 @@ miyoo/               MIYOO Flip 355 (640×480) source
 android/             Android edition (Android 9+, tuned for RG Rotate, works on other Android devices), Kotlin + Jetpack Compose
 GW/                  Nintendo Game & Watch edition (Retro-Go SD homebrew) source
 Switch/              Nintendo Switch edition (libnx pure-C homebrew) source
+RG_NANO/             ANBERNIC RG Nano edition (Allwinner V3s, 240×240, static musl opk) source
 Dev/
 ├── tools/           build / deploy / self-check scripts, Readme & changelog sources
 ├── deps/            bundled dependencies (sdl2.zip / pillow.tar.gz)
@@ -535,17 +626,18 @@ Scripts live in `Dev/tools/` (Windows PowerShell; device-side parts are bash scr
 | Remote command | `rc.ps1` / `put.ps1` / `get.ps1` / `runsh.ps1` | `adbsh.ps1` |
 
 - Building depends only on this repository: `Dev/tools/readme-*.txt` are the sources of the in-package Readme, and `Dev/deps/` gets packaged into the zip.
-- Publishing a GitHub Release: `Dev\tools\gh_release.ps1` (uploads the three packages in `Dev\release\` to **one** release tagged `v<version>`; notes are taken from the current-version section of `Updata.txt`, and it refuses to run if the three version numbers disagree; if a release already exists it is not recreated — notes are synced and missing assets uploaded; `-DryRun` previews, `-ReplaceAssets` deletes the old asset and re-uploads).
+- Publishing a GitHub Release: `Dev\tools\gh_release.ps1` (uploads every edition's package in `Dev\release\` to **one** release tagged `v<version>` — six assets now; notes are taken from the current-version section of `Updata.txt` / `updata-*.txt`, and it refuses to run if the edition version numbers disagree; if a release already exists it is not recreated — notes are synced and missing assets uploaded; `-DryRun` previews, `-ReplaceAssets` deletes the old asset and re-uploads).
 - Device address / serial / password in the scripts are defaults for the author's dev machine — **change them to your own device** (`-Ip` / password in `rc.ps1`, `put.ps1`, `get.ps1`, `push_key.ps1`; serial in `deploy_miyoo.ps1`, `adbsh.ps1`).
 - H700 scripts require the [Posh-SSH](https://www.powershellgallery.com/packages/Posh-SSH) PowerShell module; MIYOO scripts require adb (platform-tools 1.0.41+ recommended).
 - Self-check scripts temporarily modify settings/queue data on the device and restore it afterwards, so user configuration is not left broken.
 - Android edition (`android/`): open the folder in Android Studio, or run `cd android && ./gradlew assembleDebug` (`gradlew.bat` on Windows); release signing needs your own `keystore.properties` and `.jks` (not tracked; field names in `android/app/build.gradle`).
 - Game & Watch edition (`GW/`): build in WSL with the Arm GNU Toolchain 13.3 (`Dev/tools/build_music.sh`), then package with `Dev\tools\make_release_gw.ps1 -Version x.y.z` (add `-Deploy -Card F` to copy straight onto the TF card).
 - Nintendo Switch edition (`Switch/`): build in WSL with devkitPro / libnx (`Dev/tools/build_switch.sh`, output `Switch/MuMuPlayer.nro`), package with `Dev\tools\make_release_switch.ps1` (clean DEBUG_CMD=0 release build, then it restores the debug build for on-device testing).
+- RG Nano edition (`RG_NANO/`): cross-build in WSL with the FunKey SDK 2.3.0 (`Dev/tools/build_funkey.ps1`, fully static musl, output `RG_NANO/dist/MuMuPlayer.opk`), package with `Dev\tools\make_release_rgnano.ps1`.
 
 ## License
 
-This project (`h700/`, `miyoo/` and `android/`) is released under the **GNU General Public License v3.0 (GPL-3.0)** — full text in [`LICENSE`](LICENSE) (copyright belongs to the MuMuPlayer author).
+This project (`h700/`, `miyoo/`, `android/`, `GW/`, `Switch/` and `RG_NANO/`) is released under the **GNU General Public License v3.0 (GPL-3.0)** — full text in [`LICENSE`](LICENSE) (copyright belongs to the MuMuPlayer author).
 
 - ✅ **Allowed**: free use, modification and distribution, including personal or commercial use.
 - ⚠️ **Any redistribution of this program or a modified / derived version must stay open-source under GPL-3.0** (ship the source or a valid way to obtain it), keep the original copyright and license notices, and state what you changed.
