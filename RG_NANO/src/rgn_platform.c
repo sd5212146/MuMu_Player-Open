@@ -724,13 +724,26 @@ static volatile uint32_t g_audio_pos;
 static pthread_t g_audio_th;
 static int g_audio_thread_started;
 static int g_pcm_fd = -1;
-static int g_pcm_logged;
 
-#define PCM_DEV     "/dev/snd/pcmC0D0p"
-#define PCM_CH      2
+/* 声卡选择:插 USB-C 耳机(USB 声卡)时内核多出 card1,原厂 /usr/local/sbin/audio
+ * 守护也是看 /proc/asound/card1 来认耳机的(并把 /mnt/Anbernic/.asoundrc 指过去)。
+ * 我们不走 alsa-lib,只能自己挑,而且必须支持热插拔:
+ *   - USB 声卡 = sysfs 设备路径带 /usb 的卡(或 /proc/asound/cardN/usbid 存在),
+ *     不写死 card1;播放节点也从 /dev/snd 里按 pcmC<N>D<d>p 找,不写死 D0;
+ *   - 没插耳机时用内置 codec(card0 的 pcmC0D0p);
+ *   - 音频线程每 300ms 复查一次:USB 声卡出现/消失/换设备 → 关旧节点重开。
+ * 2026-12-26:用户报 CX31993+97220 小尾巴“开机后再插上还是喇叭出声”,根因是旧实现
+ * 只在第一次打开声卡时挑一次,之后一直写 card0,热插拔后当然不会切。 */
+#define PCM_DEV_BUILTIN "/dev/snd/pcmC0D0p"
 #define PCM_RATE    48000
 #define PCM_PERIOD  1024                         /* 每块帧数(21.3ms) */
 #define PCM_PERIODS 4                            /* buffer = 4 个 period */
+
+/* 输出 PCM 格式:先试 S16_LE,不行再用 S32_LE / S24_3LE / S24_LE ——
+ * 有些 USB 声卡只挂 24/32bit 格式,写死 S16_LE 会 hw_params 失败打不开。 */
+enum { PCM_FMT_S16 = 0, PCM_FMT_S32, PCM_FMT_S24_3, PCM_FMT_S24 };
+static int g_out_fmt = PCM_FMT_S16;
+static int g_out_ch = 2;
 
 static struct snd_mask *hw_mask(struct snd_pcm_hw_params *p, int c)
 { return &p->masks[c - SNDRV_PCM_HW_PARAM_FIRST_MASK]; }
@@ -739,21 +752,178 @@ static struct snd_interval *hw_ival(struct snd_pcm_hw_params *p, int c)
 static void m_any(struct snd_mask *m) { memset(m, 0xff, sizeof(*m)); }
 static void m_set(struct snd_mask *m, unsigned v)
 { memset(m, 0, sizeof(*m)); m->bits[v / 32] |= 1u << (v % 32); }
+static int m_has(const struct snd_mask *m, unsigned v)
+{ return (m->bits[v / 32] >> (v % 32)) & 1u; }
 static void i_any(struct snd_interval *i)
 { i->min = 0; i->max = ~0u; i->openmin = i->openmax = i->integer = i->empty = 0; }
 static void i_set(struct snd_interval *i, unsigned v)
 { i->min = i->max = v; i->openmin = i->openmax = 0; i->integer = 1; i->empty = 0; }
+static int i_has(const struct snd_interval *i, unsigned v)
+{ return !i->empty && v >= i->min && v <= i->max &&
+         !(v == i->min && i->openmin) && !(v == i->max && i->openmax); }
 
-static int pcm_dev_open(void)
+static int read_text(const char *path, char *buf, int n)
 {
-    int fd, c, err;
-    struct snd_pcm_hw_params hp;
+    int f = open(path, O_RDONLY | O_CLOEXEC), len;
+    if (f < 0) return -1;
+    len = read(f, buf, n - 1);
+    close(f);
+    if (len < 0) len = 0;
+    buf[len] = 0;
+    return len;
+}
+
+static int card_is_usb(int card)
+{
+    char p[96], link[256];
+    ssize_t l;
+    snprintf(p, sizeof p, "/proc/asound/card%d/usbid", card);
+    if (access(p, F_OK) == 0) return 1;
+    snprintf(p, sizeof p, "/sys/class/sound/card%d/device", card);
+    l = readlink(p, link, sizeof link - 1);
+    if (l > 0) { link[l] = 0; if (strstr(link, "/usb")) return 1; }
+    return 0;
+}
+
+/* 在 /dev/snd 里找属于 card 的播放节点(pcmC<card>D<d>p),返回最小设备号那个 */
+static int find_card_playback(int card, char *out, size_t outsz)
+{
+    DIR *d = opendir("/dev/snd");
+    struct dirent *e;
+    int best = -1;
+    char bestname[64] = "";
+    if (!d) return 0;
+    while ((e = readdir(d)) != NULL) {
+        int c, dev;
+        char dir;
+        if (sscanf(e->d_name, "pcmC%dD%d%c", &c, &dev, &dir) != 3 || dir != 'p') continue;
+        if (c != card) continue;
+        if (best < 0 || dev < best) {
+            best = dev;
+            snprintf(bestname, sizeof bestname, "/dev/snd/%s", e->d_name);
+        }
+    }
+    closedir(d);
+    if (best < 0) return 0;
+    snprintf(out, outsz, "%s", bestname);
+    return 1;
+}
+
+/* 找当前插着的 USB 声卡播放节点;key 判断“是不是换了张卡”(cardN:usbid) */
+static int find_usb_playback(char *out, size_t outsz, char *key, size_t keysz)
+{
+    int n;
+    for (n = 0; n < 8; n++) {
+        char p[96], id[40] = "?", dev[64];
+        if (!card_is_usb(n)) continue;
+        if (!find_card_playback(n, dev, sizeof dev)) continue;
+        snprintf(p, sizeof p, "/proc/asound/card%d/usbid", n);
+        if (read_text(p, id, sizeof id) <= 0) {
+            char v[16] = "", w[16] = "";
+            snprintf(p, sizeof p, "/sys/class/sound/card%d/device/../idVendor", n);
+            read_text(p, v, sizeof v);
+            snprintf(p, sizeof p, "/sys/class/sound/card%d/device/../idProduct", n);
+            read_text(p, w, sizeof w);
+            snprintf(id, sizeof id, "%s:%s", v, w);
+        }
+        {
+            int i = (int)strlen(id);
+            while (i > 0 && (id[i - 1] == '\n' || id[i - 1] == '\r' || id[i - 1] == ' ')) id[--i] = 0;
+        }
+        snprintf(out, outsz, "%s", dev);
+        snprintf(key, keysz, "card%d:%s", n, id);
+        return 1;
+    }
+    return 0;
+}
+
+/* 诊断快照(只在启动/声卡变化/打开失败时写,不按帧刷盘):
+ * 卡列表、extcon/UDC 角色状态、USB 声卡支持的格式(stream0)、/dev/snd、dmesg 尾部。
+ * 用途:热插拔没反应时能分清是“内核没枚举出 USB 声卡”还是“应用没切过去”。 */
+static void diag_dump_file(FILE *f, const char *path)
+{
+    char buf[1024];
+    int fd = open(path, O_RDONLY | O_CLOEXEC), n;
+    if (fd < 0) return;
+    n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (n <= 0) return;
+    buf[n] = 0;
+    fprintf(f, "-- %s --\n%s%s", path, buf, (buf[n - 1] == '\n') ? "" : "\n");
+}
+
+static void audio_diag(const char *why)
+{
+    FILE *f = fopen("/mnt/mumu_audio_diag.log", "a");
+    DIR *d;
+    struct dirent *e;
+    char p[96];
+    int n, rc;
+
+    if (!f) return;
+    fprintf(f, "=== %s (tick=%u) ===\n", why, (unsigned)HAL_GetTick());
+    diag_dump_file(f, "/proc/asound/cards");
+    diag_dump_file(f, "/sys/class/extcon/extcon0/state");
+    diag_dump_file(f, "/sys/class/udc/musb-hdrc.1.auto/state");
+    for (n = 0; n < 8; n++) {
+        snprintf(p, sizeof p, "/proc/asound/card%d/stream0", n);
+        if (access(p, F_OK) == 0) diag_dump_file(f, p);
+    }
+    fprintf(f, "-- /dev/snd --\n");
+    d = opendir("/dev/snd");
+    if (d) {
+        while ((e = readdir(d)) != NULL) {
+            if (e->d_name[0] == '.') continue;
+            fprintf(f, "%s\n", e->d_name);
+        }
+        closedir(d);
+    }
+    fflush(f);
+    fclose(f);
+    rc = system("/bin/dmesg | /usr/bin/tail -n 60 >> /mnt/mumu_audio_diag.log");
+    (void)rc;
+}
+
+static int pcm_open_dev(const char *dev)
+{
+    int fd, c, err, fmt, bits, ch;
+    const char *fname;
+    struct snd_pcm_hw_params hp, q;
     struct snd_pcm_sw_params sp;
 
-    fd = open(PCM_DEV, O_RDWR | O_CLOEXEC);
+    fd = open(dev, O_RDWR | O_CLOEXEC);
     if (fd < 0) {
-        if (!g_pcm_logged) { g_pcm_logged = 1; rgn_trace("alsa open failed errno=%d", errno); }
+        rgn_trace("alsa open failed dev=%s errno=%d", dev, errno);
         return -1;
+    }
+
+    /* 第一遍:全 any 的 HW_REFINE 让内核填回“这台声卡实际支持的格式/声道/采样率” */
+    memset(&q, 0, sizeof q);
+    for (c = SNDRV_PCM_HW_PARAM_FIRST_MASK; c <= SNDRV_PCM_HW_PARAM_LAST_MASK; c++)
+        m_any(hw_mask(&q, c));
+    for (c = SNDRV_PCM_HW_PARAM_FIRST_INTERVAL; c <= SNDRV_PCM_HW_PARAM_LAST_INTERVAL; c++)
+        i_any(hw_ival(&q, c));
+    q.rmask = ~0u;
+    ioctl(fd, SNDRV_PCM_IOCTL_HW_REFINE, &q);
+
+    {
+        struct snd_mask *fm = hw_mask(&q, SNDRV_PCM_HW_PARAM_FORMAT);
+        if (m_has(fm, SNDRV_PCM_FORMAT_S16_LE))            { fmt = PCM_FMT_S16;   bits = 16; fname = "S16_LE"; }
+        else if (m_has(fm, SNDRV_PCM_FORMAT_S32_LE))       { fmt = PCM_FMT_S32;   bits = 32; fname = "S32_LE"; }
+        else if (m_has(fm, SNDRV_PCM_FORMAT_S24_3LE))      { fmt = PCM_FMT_S24_3; bits = 24; fname = "S24_3LE"; }
+        else if (m_has(fm, SNDRV_PCM_FORMAT_S24_LE))       { fmt = PCM_FMT_S24;   bits = 24; fname = "S24_LE"; }
+        else {
+            rgn_trace("alsa no usable format dev=%s", dev);
+            close(fd);
+            return -1;
+        }
+    }
+    {
+        struct snd_interval *ci = hw_ival(&q, SNDRV_PCM_HW_PARAM_CHANNELS);
+        struct snd_interval *ri = hw_ival(&q, SNDRV_PCM_HW_PARAM_RATE);
+        ch = i_has(ci, 2) ? 2 : (i_has(ci, 1) ? 1 : 2);
+        if (!i_has(ri, PCM_RATE))
+            rgn_trace("alsa rate %d unsupported dev=%s (range %u..%u)", PCM_RATE, dev, ri->min, ri->max);
     }
 
     memset(&hp, 0, sizeof hp);
@@ -765,10 +935,13 @@ static int pcm_dev_open(void)
     ioctl(fd, SNDRV_PCM_IOCTL_HW_REFINE, &hp);
 
     m_set(hw_mask(&hp, SNDRV_PCM_HW_PARAM_ACCESS), SNDRV_PCM_ACCESS_RW_INTERLEAVED);
-    m_set(hw_mask(&hp, SNDRV_PCM_HW_PARAM_FORMAT), SNDRV_PCM_FORMAT_S16_LE);
+    m_set(hw_mask(&hp, SNDRV_PCM_HW_PARAM_FORMAT),
+          fmt == PCM_FMT_S16 ? SNDRV_PCM_FORMAT_S16_LE :
+          fmt == PCM_FMT_S32 ? SNDRV_PCM_FORMAT_S32_LE :
+          fmt == PCM_FMT_S24_3 ? SNDRV_PCM_FORMAT_S24_3LE : SNDRV_PCM_FORMAT_S24_LE);
     m_set(hw_mask(&hp, SNDRV_PCM_HW_PARAM_SUBFORMAT), SNDRV_PCM_SUBFORMAT_STD);
-    i_set(hw_ival(&hp, SNDRV_PCM_HW_PARAM_SAMPLE_BITS), 16);
-    i_set(hw_ival(&hp, SNDRV_PCM_HW_PARAM_CHANNELS), PCM_CH);
+    i_set(hw_ival(&hp, SNDRV_PCM_HW_PARAM_SAMPLE_BITS), bits);
+    i_set(hw_ival(&hp, SNDRV_PCM_HW_PARAM_CHANNELS), ch);
     i_set(hw_ival(&hp, SNDRV_PCM_HW_PARAM_RATE), PCM_RATE);
     i_set(hw_ival(&hp, SNDRV_PCM_HW_PARAM_PERIOD_SIZE), PCM_PERIOD);
     i_set(hw_ival(&hp, SNDRV_PCM_HW_PARAM_PERIODS), PCM_PERIODS);
@@ -776,7 +949,7 @@ static int pcm_dev_open(void)
     hp.rmask = ~0u;
     err = ioctl(fd, SNDRV_PCM_IOCTL_HW_PARAMS, &hp);
     if (err < 0) {
-        if (!g_pcm_logged) { g_pcm_logged = 1; rgn_trace("alsa hw_params failed errno=%d", errno); }
+        rgn_trace("alsa hw_params failed dev=%s errno=%d (%dch %dHz %s)", dev, errno, ch, PCM_RATE, fname);
         close(fd);
         return -1;
     }
@@ -792,14 +965,120 @@ static int pcm_dev_open(void)
     ioctl(fd, SNDRV_PCM_IOCTL_SW_PARAMS, &sp);
     ioctl(fd, SNDRV_PCM_IOCTL_PREPARE, 0);
 
-    if (!g_pcm_logged) { g_pcm_logged = 1; rgn_trace("alsa pcm open ok (2ch %dHz S16, period=%d x%d)", PCM_RATE, PCM_PERIOD, PCM_PERIODS); }
+    g_out_fmt = fmt;
+    g_out_ch = ch;
+    rgn_trace("alsa pcm open ok dev=%s (%dch %dHz %s, period=%d x%d)", dev, ch, PCM_RATE, fname, PCM_PERIOD, PCM_PERIODS);
     return fd;
+}
+
+/* ---- 热插拔:每 300ms 复查声卡,USB 声卡出现/消失/换卡就切输出 ---- */
+static char g_pcm_dev[64];        /* 当前打开(或最近一次打开)的节点 */
+static char g_usb_dev[64];        /* 当前 USB 声卡播放节点(空 = 没插) */
+static char g_usb_key[64];        /* USB 声卡身份(cardN:usbid);换卡时变 */
+static int  g_usb_fail;           /* 这张 USB 卡开过但失败 → 先留在内置,等它被拔插再试 */
+static uint32_t g_pcm_poll_t;
+
+static void pcm_switch_to(const char *want, const char *why)
+{
+    int fd;
+    if (g_pcm_fd >= 0) { close(g_pcm_fd); g_pcm_fd = -1; }
+    rgn_trace("audio dev switch: %s -> %s (%s)", g_pcm_dev[0] ? g_pcm_dev : "(none)", want, why);
+    fd = pcm_open_dev(want);
+    if (fd < 0) { g_pcm_dev[0] = 0; return; }
+    g_pcm_fd = fd;
+    snprintf(g_pcm_dev, sizeof g_pcm_dev, "%s", want);
+}
+
+static void pcm_poll(void)
+{
+    char usb[64] = "", key[64] = "";
+    int have = find_usb_playback(usb, sizeof usb, key, sizeof key);
+    static int diag_init;
+
+    if (!diag_init) {
+        diag_init = 1;
+        audio_diag("audio-init");
+        rgn_trace("audio init: usb=%d dev=%s", have, have ? usb : "(none)");
+    }
+
+    if (have) {
+        if (strcmp(key, g_usb_key) != 0) {
+            int had = g_usb_key[0] != 0;
+            snprintf(g_usb_key, sizeof g_usb_key, "%s", key);
+            snprintf(g_usb_dev, sizeof g_usb_dev, "%s", usb);
+            g_usb_fail = 0;
+            rgn_trace("audio hotplug: usb %s key=%s dev=%s", had ? "changed" : "added", key, usb);
+            audio_diag(had ? "usb-changed" : "usb-added");
+        }
+    } else if (g_usb_key[0]) {
+        g_usb_key[0] = 0; g_usb_dev[0] = 0; g_usb_fail = 0;
+        rgn_trace("audio hotplug: usb removed -> builtin");
+        audio_diag("usb-removed");
+    }
+
+    if (g_usb_dev[0] && !g_usb_fail) {
+        if (strcmp(g_pcm_dev, g_usb_dev) != 0 || g_pcm_fd < 0)
+            pcm_switch_to(g_usb_dev, "usb");
+        if (g_pcm_fd < 0) {
+            g_usb_fail = 1;
+            rgn_trace("audio: usb dev %s unusable, fallback to builtin", g_usb_dev);
+            audio_diag("usb-open-failed");
+        }
+        if (!g_usb_fail) return;
+    }
+    if (strcmp(g_pcm_dev, PCM_DEV_BUILTIN) != 0 || g_pcm_fd < 0)
+        pcm_switch_to(PCM_DEV_BUILTIN, "builtin");
+}
+
+/* 把 ring 里 1 个 mono int16 帧复制成 ch 声道并按 fmt 打包 */
+static void pcm_pack(uint8_t *out, int frames, int ch, int fmt, int vol, int play)
+{
+    int i, c2;
+    int bps = (fmt == PCM_FMT_S16) ? 2 : (fmt == PCM_FMT_S24_3) ? 3 : 4;
+
+    for (i = 0; i < frames; i++) {
+        int16_t s = 0;
+        if (play) {
+            uint16_t h = *g_head, t = *g_tail;
+            if (h != t) {
+                s = g_ring[t];
+                t = (uint16_t)((t + 1) % g_ring_size);
+                *g_tail = t;
+                g_audio_pos++;
+                dma_counter++;
+            }
+        }
+        s = (int16_t)((int)s * vol / 255);
+        for (c2 = 0; c2 < ch; c2++) {
+            uint8_t *p = out + (i * ch + c2) * bps;
+            switch (fmt) {
+            case PCM_FMT_S16:
+                p[0] = (uint8_t)((uint16_t)s & 0xff);
+                p[1] = (uint8_t)((uint16_t)s >> 8);
+                break;
+            case PCM_FMT_S24_3:
+                p[0] = 0;
+                p[1] = (uint8_t)((uint16_t)s & 0xff);
+                p[2] = (uint8_t)((uint16_t)s >> 8);
+                break;
+            case PCM_FMT_S24: {
+                uint32_t v = ((uint32_t)(uint16_t)s) << 8;
+                p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+                break;
+            }
+            default: {
+                uint32_t v = ((uint32_t)(uint16_t)s) << 16;
+                p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+                break;
+            }
+            }
+        }
+    }
 }
 
 static void *audio_thread(void *arg)
 {
-    static int16_t buf[PCM_PERIOD * PCM_CH];
-    int i;
+    static uint8_t buf[PCM_PERIOD * 2 * 4];      /* 最多 2ch × 4 字节/采样 */
 
     (void)arg;
     for (;;) {
@@ -809,8 +1088,11 @@ static void *audio_thread(void *arg)
             usleep(15000);
             continue;
         }
-        if (g_pcm_fd < 0)
-            g_pcm_fd = pcm_dev_open();
+        /* 热插拔:每 300ms 复查一次;声卡打不开时也立刻重查 */
+        if ((int32_t)(HAL_GetTick() - g_pcm_poll_t) >= 0 || g_pcm_fd < 0) {
+            g_pcm_poll_t = HAL_GetTick() + 300;
+            pcm_poll();
+        }
 
         if (g_pcm_fd < 0) {
             /* 没声卡:按真实时间把 ring 抽走(静音),否则 audio_pump 会死等 */
@@ -830,22 +1112,7 @@ static void *audio_thread(void *arg)
 
         vol = g_audio_vol;
         play = g_audio_play;
-        for (i = 0; i < PCM_PERIOD; i++) {
-            int16_t s = 0;
-            if (play) {
-                uint16_t h = *g_head, t = *g_tail;
-                if (h != t) {
-                    s = g_ring[t];
-                    t = (uint16_t)((t + 1) % g_ring_size);
-                    *g_tail = t;
-                    g_audio_pos++;
-                    dma_counter++;
-                }
-            }
-            s = (int16_t)((int)s * vol / 255);
-            buf[i * 2] = s;
-            buf[i * 2 + 1] = s;
-        }
+        pcm_pack(buf, PCM_PERIOD, g_out_ch, g_out_fmt, vol, play);
 
         {
             struct snd_xferi xf;

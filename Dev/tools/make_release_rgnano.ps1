@@ -19,7 +19,7 @@ $Rel   = Join-Path $Dev "release"
 $Stage = Join-Path $Dev "_tmp\rgnano_stage"   # TF layout staging (throwaway)
 
 # 1. version source = RG_NANO\Makefile.funkey (MU_VERSION ?= x.y.z)
-$m = Select-String -Path (Join-Path $Up "Makefile.funkey") -Pattern '^MU_VERSION \?= ([0-9.]+)' | Select-Object -First 1
+$m = Select-String -Path (Join-Path $Up "Makefile.funkey") -Pattern '^MU_VERSION \?= ([0-9.]+[a-z]?)' | Select-Object -First 1
 if (-not $m) { throw "RG_NANO\Makefile.funkey: MU_VERSION not found" }
 $Version = $m.Matches[0].Groups[1].Value
 if ($Version -match "4") { throw "version must not contain digit 4 (user rule): $Version" }

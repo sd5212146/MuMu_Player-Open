@@ -13,8 +13,8 @@ PRG  = mumu
 SYS ?= /opt/FunKey-sdk-2.3.0/arm-funkey-linux-musleabihf/sysroot
 
 # 版本号基号与其它端一致(GW/H700/安卓 当前 1.0.12),出包脚本可覆盖;
-# 项目约定:版本号各位不得出现数字 4。
-MU_VERSION ?= 1.0.12
+# 项目约定:版本号各位不得出现数字 4;单端热修可加小写字母后缀(如 1.0.12a)。
+MU_VERSION ?= 1.0.12b
 
 SRC = $(wildcard src/*.c)
 

@@ -56,11 +56,11 @@ src/  include/       纯 C 源码（平台层 rgn_platform.c = SDL1.2/字体/ALS
 # 构建（WSL + FunKey SDK 2.3.0；产物 RG_NANO\dist\MuMuPlayer.opk）
 powershell -ExecutionPolicy Bypass -File Dev\tools\build_funkey.ps1
 
-# 打发布包（出包 + zip -> Dev\release\MuMuPlayer-RGNANO v1.0.12.zip）
+# 打发布包（出包 + zip -> Dev\release\MuMuPlayer-RGNANO v1.0.12b.zip）
 powershell -ExecutionPolicy Bypass -File Dev\tools\make_release_rgnano.ps1
 ```
 
-版本号唯一来源：`Makefile.funkey` 的 `MU_VERSION`（各端基号统一，禁用数字 4）。
+版本号唯一来源：`Makefile.funkey` 的 `MU_VERSION`（各端基号统一，禁用数字 4；单端热修可加小写字母后缀，如 1.0.12a）。
 
 ## 安装
 
