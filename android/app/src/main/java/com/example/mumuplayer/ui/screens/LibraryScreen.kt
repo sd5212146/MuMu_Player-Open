@@ -2,6 +2,9 @@ package com.example.mumuplayer.ui.screens
 
 import com.example.mumuplayer.data.LogManager
 
+import android.content.Intent
+import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -24,24 +27,24 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,7 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mumuplayer.data.model.FolderGroup
 import com.example.mumuplayer.data.model.Song
-import com.example.mumuplayer.player.GamepadHelper
+import com.example.mumuplayer.player.MusicService
 import com.example.mumuplayer.ui.screens.components.SongItem
 import com.example.mumuplayer.ui.screens.components.SongList
 import com.example.mumuplayer.ui.screens.components.SongInfoDialog
@@ -71,6 +74,18 @@ private fun translatedFolderName(folder: FolderGroup, strings: AppStrings): Stri
         "__nas__" -> strings.nasNetwork
         else -> folder.folderName
     }
+
+/**
+ * 手柄按键桥：MainActivity 的全局手柄分发（按键方案对齐 H700）把音乐库页内的
+ * 方向键 / A / B / X(排序) / Y(搜索) 转发给当前显示中的 LibraryScreen
+ * （游标 / 排序 / 搜索都是它的局部状态）。
+ */
+object LibraryKeyBridge {
+    /** 由 LibraryScreen 组合时注册；返回 true = 该按键已消费 */
+    var handler: ((KeyEvent) -> Boolean)? = null
+
+    fun handle(event: KeyEvent): Boolean = handler?.invoke(event) ?: false
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -147,6 +162,128 @@ fun LibraryScreen(
                 folderListState.scrollToItem(idx)
             }
         }
+    }
+
+    // ===== 手柄按键（对齐 H700 音乐库页）=====
+    // ↑↓ 逐项移动 · ←→ 整页翻页 · A 确认 · B 返回（根目录连按两次退出程序）
+    // X 切换排序 · Y 进入搜索
+    var lastExitAt by remember { mutableLongStateOf(0L) }
+    val folderGroupsListState = rememberLazyListState()
+    val keyScope = rememberCoroutineScope()
+
+    fun listStateForSelection() = if (selectedFolder == null) folderGroupsListState else folderListState
+
+    fun keepSelectionVisible(index: Int) {
+        val st = listStateForSelection()
+        if (st.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            keyScope.launch { st.animateScrollToItem(index.coerceAtLeast(0)) }
+        }
+    }
+
+    fun moveSelection(delta: Int) {
+        val max = if (selectedFolder == null) (folderGroups.size - 1).coerceAtLeast(0)
+                  else (folderSortedSongs.size - 1).coerceAtLeast(0)
+        isGamepadActive = true
+        gamepadIndex = (gamepadIndex + delta).coerceIn(0, max)
+        keepSelectionVisible(gamepadIndex)
+    }
+
+    fun confirmSelection() {
+        isGamepadActive = true
+        if (selectedFolder != null) {
+            if (gamepadIndex in folderSortedSongs.indices) {
+                onSongClick(folderSortedSongs[gamepadIndex], folderSortedSongs)
+            }
+        } else {
+            val group = folderGroups.getOrNull(gamepadIndex) ?: return
+            selectedFolder = group
+            libraryViewModel.setLastOpenedFolder(group.folderPath)
+            gamepadIndex = 0
+        }
+    }
+
+    fun backFromLibrary() {
+        if (showSearch) {
+            // 搜索栏打开时 B 先关搜索（对齐 H700 搜索态按 B 退出）
+            showSearch = false
+            searchQuery = ""
+            libraryViewModel.search("")
+            return
+        }
+        if (selectedFolder != null) {
+            selectedFolder = null; showSearch = false; gamepadIndex = 0
+            return
+        }
+        // 根目录：连按两次 B 退出程序（对齐 H700 的“再按一次 B 退出程序”）
+        val now = System.currentTimeMillis()
+        if (lastExitAt != 0L && now - lastExitAt <= 2000L) {
+            lastExitAt = 0L
+            LogManager.i("LibraryKey", "B×2 → 退出程序")
+            try {
+                context.stopService(Intent(context, MusicService::class.java))
+            } catch (_: Exception) { }
+            (context as? android.app.Activity)?.finishAffinity()
+        } else {
+            lastExitAt = now
+            Toast.makeText(context, strings.pressBAgainExit, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun cycleSortByKey() {
+        // X 键：循环切换排序（曲名↑ → 曲名↓ → 艺术家↑ → 艺术家↓ → 文件名↑ → 文件名↓）
+        when {
+            sortField == "title" && sortAscending -> sortAscending = false
+            sortField == "title" -> { sortField = "artist"; sortAscending = true }
+            sortField == "artist" && sortAscending -> sortAscending = false
+            sortField == "artist" -> { sortField = "filename"; sortAscending = true }
+            sortField == "filename" && sortAscending -> sortAscending = false
+            else -> { sortField = "title"; sortAscending = true }
+        }
+        val fieldName = when (sortField) {
+            "artist" -> strings.sortByArtist
+            "filename" -> strings.sortByFilename
+            else -> strings.sortBySongName
+        }
+        val arrow = if (sortAscending) "↑" else "↓"
+        LogManager.i("LibraryKey", "X → 排序: $sortField $arrow")
+        Toast.makeText(context, strings.sort + ": " + fieldName + " " + arrow, Toast.LENGTH_SHORT).show()
+    }
+
+    fun openSearchByKey() {
+        if (showSearch) { showSearch = false; return }
+        isGamepadActive = false
+        showSearch = true
+    }
+
+    val libraryKeyHandler: (KeyEvent) -> Boolean = { event ->
+        val kc = event.keyCode
+        when (kc) {
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
+            KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y,
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    val page = listStateForSelection().layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+                    val firstDown = event.repeatCount == 0   // 按住产生的 repeat 事件不重复触发 A/B/X/Y
+                    when (kc) {
+                        KeyEvent.KEYCODE_BUTTON_A -> if (firstDown) confirmSelection()
+                        KeyEvent.KEYCODE_BUTTON_B -> if (firstDown) backFromLibrary()
+                        KeyEvent.KEYCODE_BUTTON_X -> if (firstDown) cycleSortByKey()
+                        KeyEvent.KEYCODE_BUTTON_Y -> if (firstDown) openSearchByKey()
+                        KeyEvent.KEYCODE_DPAD_UP -> moveSelection(-1)
+                        KeyEvent.KEYCODE_DPAD_DOWN -> moveSelection(1)
+                        KeyEvent.KEYCODE_DPAD_LEFT -> moveSelection(-page)
+                        KeyEvent.KEYCODE_DPAD_RIGHT -> moveSelection(page)
+                    }
+                }
+                true
+            }
+            else -> false
+        }
+    }
+    SideEffect { LibraryKeyBridge.handler = libraryKeyHandler }
+    DisposableEffect(Unit) {
+        onDispose { LibraryKeyBridge.handler = null }
     }
 
     // 排序变化时同步更新 ExoPlayer 的歌单顺序（仅当用户主动切换排序时触发，不因文件夹导航/歌曲切换触发，避免启动时冗余重排 100+ 首歌阻塞主线程）
@@ -303,53 +440,10 @@ fun LibraryScreen(
         },
         modifier = modifier
     ) { padding ->
-        val keyHandler: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
-            if (event.type == KeyEventType.KeyDown) {
-                val nativeKeyCode = event.nativeKeyEvent?.keyCode
-                when {
-                    // A = 确认（进入文件夹 / 播放歌曲）
-                    nativeKeyCode == android.view.KeyEvent.KEYCODE_BUTTON_A -> {
-                        isGamepadActive = true
-                        handleConfirm(selectedFolder, folderGroups, gamepadIndex, onSelectFolder = { selectedFolder = it; gamepadIndex = 0 }, onPlaySong = onSongClick)
-                        true
-                    }
-                    // B = 返回（从文件夹退出）
-                    nativeKeyCode == android.view.KeyEvent.KEYCODE_BUTTON_B -> {
-                        if (selectedFolder != null) {
-                            selectedFolder = null; showSearch = false; gamepadIndex = 0
-                        }
-                        true
-                    }
-                    event.key == Key.DirectionUp -> {
-                        isGamepadActive = true
-                        gamepadIndex = (gamepadIndex - 1).coerceAtLeast(0)
-                        true
-                    }
-                    event.key == Key.DirectionDown -> {
-                        isGamepadActive = true
-                        gamepadIndex = (gamepadIndex + 1).coerceAtMost(getMaxIndex(selectedFolder, folderGroups))
-                        true
-                    }
-                    event.key == Key.DirectionRight -> {
-                        isGamepadActive = true
-                        handleConfirm(selectedFolder, folderGroups, gamepadIndex, onSelectFolder = { selectedFolder = it; gamepadIndex = 0 }, onPlaySong = onSongClick)
-                        true
-                    }
-                    event.key == Key.DirectionLeft -> {
-                        if (selectedFolder != null) {
-                            selectedFolder = null; showSearch = false; gamepadIndex = 0
-                        }
-                        true
-                    }
-                    else -> false
-                }
-            } else false
-        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .onPreviewKeyEvent(keyHandler)
         ) {
             // ===== 文件夹进入/退出动画 =====
             AnimatedContent(
@@ -435,7 +529,7 @@ fun LibraryScreen(
                             } else if (folderGroups.isEmpty()) {
                                 EmptyLibraryHint()
                             } else {
-                                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                LazyColumn(modifier = Modifier.fillMaxSize(), state = folderGroupsListState) {
                                     itemsIndexed(folderGroups, key = { _, it -> it.folderPath }) { index, group ->
                                         FolderRow(
                                             folderGroup = group,
@@ -722,35 +816,4 @@ private fun EmptyLibraryHint() {
         }
     }
 }
-
-// ====== 手柄导航辅助函数 ======
-
-/** 获取当前列表最大索引 */
-private fun getMaxIndex(selectedFolder: FolderGroup?, folderGroups: List<FolderGroup>): Int {
-    if (selectedFolder != null) {
-        return (selectedFolder.songs.size - 1).coerceAtLeast(0)
-    }
-    return (folderGroups.size - 1).coerceAtLeast(0)
-}
-
-/** 执行确认操作（方向键→） */
-private fun handleConfirm(
-    selectedFolder: FolderGroup?,
-    folderGroups: List<FolderGroup>,
-    index: Int,
-    onSelectFolder: (FolderGroup) -> Unit,
-    onPlaySong: (Song, List<Song>?) -> Unit
-) {
-    if (selectedFolder != null) {
-        val songs = selectedFolder.songs
-        if (index in songs.indices) {
-            onPlaySong(songs[index], songs)
-        }
-    } else {
-        if (index in folderGroups.indices) {
-            onSelectFolder(folderGroups[index])
-        }
-    }
-}
-
 

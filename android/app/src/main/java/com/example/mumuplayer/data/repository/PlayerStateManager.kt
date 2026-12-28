@@ -68,8 +68,8 @@ class PlayerStateManager(context: Context) {
         prefs.edit().putBoolean(KEY_AUTO_PLAY, enabled).apply()
     }
 
-    /** 游戏手柄切歌控制，默认关闭 */
-    fun isGamepadEnabled(): Boolean = prefs.getBoolean(KEY_GAMEPAD_ENABLED, false)
+    /** 游戏手柄按键控制，默认开启（按键方案对齐 H700 系列） */
+    fun isGamepadEnabled(): Boolean = prefs.getBoolean(KEY_GAMEPAD_ENABLED, true)
 
     fun setGamepadEnabled(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_GAMEPAD_ENABLED, enabled).apply()

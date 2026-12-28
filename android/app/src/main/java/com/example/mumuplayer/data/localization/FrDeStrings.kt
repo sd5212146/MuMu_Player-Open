@@ -69,7 +69,10 @@ val frStrings by lazy {
             put("autoPlayOnStart", "Lecture auto au démarrage")
             put("autoPlayOnStartDesc", "Lire automatiquement au démarrage")
             put("gamepadControl", "Manette de jeu")
-            put("gamepadControlDesc", "L1/R1 double-tap pour changer, Select pause/play")
+            put("gamepadControlDesc", "L1/R1 page · L2/R2 piste · START pause/lecture · SELECT plein écran · X favori · Y mode · MENU paroles/mode")
+            put("pressL2Again", "Appuyez encore sur L2 pour le morceau précédent")
+            put("pressR2Again", "Appuyez encore sur R2 pour le morceau suivant")
+            put("pressBAgainExit", "Appuyez encore sur B pour quitter")
             put("previousDoubleTap", "Double-tap pour précédent")
             put("previousDoubleTapDesc", "Activé : un tap relance le morceau, double tap passe au précédent ; désactivé : un seul tap passe au précédent")
             put("openSystemEqualizer", "Ouvrir l'égaliseur système")
@@ -261,7 +264,7 @@ val frStrings by lazy {
             "guideLockControlItems" to listOf("Contrôle affiché sur écran verrouillé", "Précédent/Suivant/Pause/Progression", "Paroles en bas", "Bouton de verrouillage désactivable"),
             "guideNotificationItems" to listOf("Panneau de contrôle dans les notifications", "Notifications maintenues en pause", "Bouton cœur pour favoris rapides"),
             "guideFullScreenLockItems" to listOf("Bouton semi-transparent", "Verrouille le tactile", "Appuyez à nouveau pour déverrouiller"),
-            "guideGamepadItems" to listOf("D-pad ↑/↓ = Sélection", "→ ou A = Confirmer", "← ou B = Retour", "Select = Pause/Play", "X = Vol+, Y = Vol-", "L1 double-tap = Précédent, R1 = Suivant", "L+R = Pause/Play", "Fonctionne sur écran verrouillé"),
+            "guideGamepadItems" to listOf("L1/R1 = Changer de page (bibliothèque / lecture / réglages)", "L2/R2 = Précédent / Suivant (appuyez deux fois pour confirmer)", "START = Pause/Play, L1 + R1 ensemble = Pause/Play", "SELECT = Plein écran (appuyez encore pour quitter)", "X = Favori (bibliothèque = changer le tri)", "Y = Mode de lecture (bibliothèque = recherche)", "MENU = Mode de lecture (plein écran = paroles), MENU long = quitter", "Bibliothèque : ↑↓ sélection, ←→ page, A confirmer, B retour (B×2 à la racine = quitter)", "Lecture : ↑↓ volume +/-, ←→ ±10 s, A pause/lecture, B retour bibliothèque", "Plein écran : ↑↓ piste précédente/suivante, ←→ ±10 s, A pause/lecture, B quitter", "Fonctionne sur écran verrouillé"),
             "guideStartupItems" to listOf("Page de chargement au démarrage", "Lecture auto si liste non vide"),
             "guideSettingsItems" to listOf("Musique: scan, manuel, NAS, auto", "Système: verrouillage, notifications, thème, égaliseur, cache", "Paroles/Pochettes: sources, écriture, police, lot", "À propos: guide, informations"),
             "guideThemeItems" to listOf("Thèmes Walkman rétro en mode 1:1", "Changement instantané", "Couleurs personnalisables"),
@@ -336,8 +339,11 @@ val deStrings by lazy {
             put("pauseOnVolumeZeroDesc", "Automatische Pause bei Lautstärke 0")
             put("autoPlayOnStart", "Auto-Wiedergabe beim Start")
             put("autoPlayOnStartDesc", "Ersten Song automatisch abspielen")
-            put("gamepadControl", "Gamepad")
-            put("gamepadControlDesc", "L1/R1 Doppeltip zum Wechseln, Select Pause/Play")
+            put("gamepadControl", "Gamepad-Steuerung")
+            put("gamepadControlDesc", "L1/R1 Seite · L2/R2 Titel · START Pause/Play · SELECT Vollbild · X Favorit · Y Modus · MENU Text/Modus")
+            put("pressL2Again", "L2 noch einmal drücken für vorherigen Titel")
+            put("pressR2Again", "R2 noch einmal drücken für nächsten Titel")
+            put("pressBAgainExit", "B noch einmal drücken zum Beenden")
             put("previousDoubleTap", "Doppeltipp für vorherigen Titel")
             put("previousDoubleTapDesc", "Ein: Einmal tippen startet den Titel neu, Doppeltippen wechselt zum vorherigen; Aus: einmal tippen wechselt zum vorherigen")
             put("openSystemEqualizer", "System-Equalizer öffnen")
@@ -512,7 +518,7 @@ val deStrings by lazy {
             "guideLockControlItems" to listOf("Sperrsteuerung bei aktivierung", "Vorheriger/Nächstes/Pause/Fortschritt", "Liedtext unten", "Sperrtaste abschaltbar"),
             "guideNotificationItems" to listOf("Kontrollpanel in Benachrichtigung", "Benachrichtigung bei Pause", "Herz-Symbol für schnelle Favoriten"),
             "guideFullScreenLockItems" to listOf("Halbtransparente Sperrtaste", "Tippen zum Sperren", "Erneut tippen zum Entsperren"),
-            "guideGamepadItems" to listOf("D-pad ↑/↓ = Auswahl", "→ oder A = Bestätigen", "← oder B = Zurück", "Select = Pause/Play", "X = Laut+, Y = Laut-", "L1 Doppeltip = Vorheriger, R1 = Nächster", "L+R = Pause/Play", "Funktioniert auf Sperrbildschirm"),
+            "guideGamepadItems" to listOf("L1/R1 = Seite wechseln (Bibliothek / Wiedergabe / Einstellungen)", "L2/R2 = Vorheriger / Nächster Titel (zweimal drücken zum Bestätigen)", "START = Pause/Play, L1 + R1 zusammen = Pause/Play", "SELECT = Vollbild (nochmal drücken zum Verlassen)", "X = Favorit (Bibliothek = Sortierung wechseln)", "Y = Wiedergabemodus (Bibliothek = Suche)", "MENU = Wiedergabemodus (Vollbild = Songtext-Ebene), MENU halten = Beenden", "Bibliothek: ↑↓ Auswahl, ←→ Seite, A Bestätigen, B Zurück (B×2 am Anfang = Beenden)", "Wiedergabe: ↑↓ Lautstärke +/-, ←→ ±10 s, A Pause/Play, B zurück zur Bibliothek", "Vollbild: ↑↓ Vorheriger/Nächster Titel, ←→ ±10 s, A Pause/Play, B Vollbild verlassen", "Funktioniert auf Sperrbildschirm"),
             "guideStartupItems" to listOf("Ladeseite beim Start", "Auto-Wiedergabe wenn Playlist nicht leer"),
             "guideSettingsItems" to listOf("Musik: Scan, manuell, NAS, auto", "System: Sperrung, Benachrichtigungen, Design, Equalizer, Cache", "Liedtext/Cover: Quellen, Schreiben, Schriftgröße", "Über: Handbuch, Info"),
             "guideThemeItems" to listOf("Retro-Walkman-Themen im 1:1-Modus", "Sofortige Anwendung", "Anpassbare Farben"),

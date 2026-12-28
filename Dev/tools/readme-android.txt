@@ -1,8 +1,8 @@
-MuMuPlayer v1.0.12 · 音乐播放器（Android）
+MuMuPlayer v1.0.12c · 音乐播放器（Android）
 
 一、安装
 1. 把本压缩包解压，得到：
-   MuMuPlayer-Android v1.0.12.apk   程序本体
+   MuMuPlayer-Android v1.0.12c.apk   程序本体
    Readme.txt / Updata.txt / LICENSE 说明、更新日志与许可证
 2. 把 apk 传到设备上安装（需要允许“安装未知来源应用”）。
    系统要求 Android 9.0（API 28）及以上。

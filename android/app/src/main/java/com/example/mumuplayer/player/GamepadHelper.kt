@@ -1,37 +1,43 @@
 package com.example.mumuplayer.player
 
-import android.content.Context
-import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
-import com.example.mumuplayer.data.LogManager
+import android.os.SystemClock
 import android.view.KeyEvent
+import com.example.mumuplayer.data.LogManager
 
 /**
- * 游戏手柄 + 线控耳机操作辅助类
+ * 游戏手柄 + 线控耳机操作辅助类。
+ *
+ * 手柄按键方案与 H700 系列统一（见 h700/ui/app.py `_handle`）：
+ *   L1 / R1       → 切换页面（音乐库 / 播放 / 设置 循环）
+ *   L2 / R2       → 上一首 / 下一首（需连按两次确认，窗口 1 秒，防误触）
+ *   START         → 暂停/播放
+ *   SELECT        → 全屏切换（进入全屏播放 / 退出全屏）
+ *   X             → 音乐库：切换排序；其他页面：红心收藏
+ *   Y             → 音乐库：进入搜索；其他页面：切换播放模式
+ *   MENU          → 全屏：切换歌词层；其他页面：切换播放模式；长按 0.9 秒：退出程序
+ *   L1 + R1 同按  → 暂停/播放
+ * 方向键 / A / B 属于页面内操作，由 MainActivity 的全局分发统一处理。
  *
  * 线控耳机:
  *   单击 → 暂停/播放
  *   双击 → 下一首
  *   三击 → 上一首
- *
- * 游戏手柄 L1/R1 双击 → 上一首/下一首（上一曲双击开关关闭时 L1 单击即上一曲）
- * L+R 同时按 → 暂停/播放
- * Select → 暂停/播放
- * X → 音量+
- * Y → 音量-
- * A → 确认
- * B → 返回
  */
 object GamepadHelper {
 
     private const val TAG = "GamepadHelper"
-    private const val DOUBLE_TAP_TIMEOUT = 300L
+    /** L2/R2 双击确认窗口（对齐 H700 TRIG_DBL_WINDOW = 1.0s） */
+    private const val TRIG_DOUBLE_WINDOW = 1000L
+    /** 长按 MENU 退出阈值（对齐 H700 hold_ms = 900） */
+    private const val MENU_HOLD_MS = 900L
 
-    private var lastL1Press = 0L
-    private var lastR1Press = 0L
+    private var lastL2Press = 0L
+    private var lastR2Press = 0L
     private var isL1Down = false
     private var isR1Down = false
+    private var menuDownAt = 0L
 
     // 线控耳机连击检测
     private var headsetClickCount = 0
@@ -47,45 +53,130 @@ object GamepadHelper {
     private var headsetOnNext: (() -> Unit)? = null
     private var headsetOnPrevious: (() -> Unit)? = null
 
-    /** 处理 L1/R1 相关按键
-     *  @param singleTapPrevious 为 true 时 L1 单击即上一曲（上一曲双击开关关闭时使用） */
-    fun handleLRKeyEvent(
-        event: KeyEvent,
-        onPrevious: () -> Unit,
-        onNext: () -> Unit,
-        onPlayPause: () -> Unit,
-        singleTapPrevious: Boolean = false
-    ): Boolean {
+    /** 全局手柄按键回调（由界面层按当前页面状态提供具体行为） */
+    class Callbacks(
+        val onPlayPause: () -> Unit,
+        val onPrevious: () -> Unit,
+        val onNext: () -> Unit,
+        val onPagePrev: () -> Unit,
+        val onPageNext: () -> Unit,
+        val onToggleFullScreen: () -> Unit,
+        val onX: () -> Unit,
+        val onY: () -> Unit,
+        val onMenu: () -> Unit,
+        val onMenuHold: () -> Unit,
+        val l2Hint: String,
+        val r2Hint: String,
+        val toast: (String) -> Unit
+    )
+
+    /**
+     * 处理全局手柄按键（L1/R1/L2/R2/START/SELECT/X/Y/MENU）。
+     * 不认识的键返回 false，交回调用方。
+     */
+    fun handleGlobalKey(event: KeyEvent, cb: Callbacks): Boolean {
         return when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_L1 -> handleL1(event, onPrevious, onPlayPause, singleTapPrevious)
-            KeyEvent.KEYCODE_BUTTON_R1 -> handleR1(event, onNext, onPlayPause)
+            KeyEvent.KEYCODE_BUTTON_L1 -> handleShoulder(event, left = true, cb)
+            KeyEvent.KEYCODE_BUTTON_R1 -> handleShoulder(event, left = false, cb)
+            KeyEvent.KEYCODE_BUTTON_L2 -> handleTrigger(event, left = true, cb)
+            KeyEvent.KEYCODE_BUTTON_R2 -> handleTrigger(event, left = false, cb)
+            KeyEvent.KEYCODE_BUTTON_START -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    LogManager.d(TAG, "START → 暂停/播放")
+                    cb.onPlayPause()
+                }
+                true
+            }
+            KeyEvent.KEYCODE_BUTTON_SELECT -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    LogManager.d(TAG, "SELECT → 全屏切换")
+                    cb.onToggleFullScreen()
+                }
+                true
+            }
+            KeyEvent.KEYCODE_BUTTON_X -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) cb.onX()
+                true
+            }
+            KeyEvent.KEYCODE_BUTTON_Y -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) cb.onY()
+                true
+            }
+            KeyEvent.KEYCODE_BUTTON_MODE, KeyEvent.KEYCODE_MENU -> handleMenu(event, cb)
             else -> false
         }
     }
 
-    /** 处理全局控制按键（Select → 暂停, X/Y → 音量） */
-    fun handleGlobalKeyEvent(
-        event: KeyEvent,
-        context: Context,
-        onPlayPause: () -> Unit
-    ): Boolean {
-        if (event.action != KeyEvent.ACTION_DOWN) return false
-        return when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_SELECT -> {
-                LogManager.d(TAG, "Select 按下 → 暂停/播放")
-                onPlayPause()
-                true
+    /** L1/R1：单击切页；另一侧已按住时 = L1+R1 同按 = 暂停/播放（对齐 H700） */
+    private fun handleShoulder(event: KeyEvent, left: Boolean, cb: Callbacks): Boolean {
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (event.repeatCount > 0) return true   // 按住产生的重复 DOWN 忽略
+                val otherDown = if (left) isR1Down else isL1Down
+                if (left) isL1Down = true else isR1Down = true
+                if (otherDown) {
+                    LogManager.d(TAG, "L1+R1 同按 → 暂停/播放")
+                    cb.onPlayPause()
+                } else if (left) {
+                    LogManager.d(TAG, "L1 → 上一页")
+                    cb.onPagePrev()
+                } else {
+                    LogManager.d(TAG, "R1 → 下一页")
+                    cb.onPageNext()
+                }
+                return true
             }
-            KeyEvent.KEYCODE_BUTTON_X -> {
-                adjustVolume(context, true)
-                true
+            KeyEvent.ACTION_UP -> {
+                if (left) isL1Down = false else isR1Down = false
+                return true
             }
-            KeyEvent.KEYCODE_BUTTON_Y -> {
-                adjustVolume(context, false)
-                true
-            }
-            else -> false
         }
+        return false
+    }
+
+    /** L2/R2：首次按下只提示，1 秒内再按一次才切歌（对齐 H700 的“扳机双击切歌”） */
+    private fun handleTrigger(event: KeyEvent, left: Boolean, cb: Callbacks): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val now = SystemClock.uptimeMillis()
+            val last = if (left) lastL2Press else lastR2Press
+            if (last != 0L && now - last <= TRIG_DOUBLE_WINDOW) {
+                if (left) lastL2Press = 0L else lastR2Press = 0L
+                if (left) {
+                    LogManager.d(TAG, "双击 L2 → 上一首")
+                    cb.onPrevious()
+                } else {
+                    LogManager.d(TAG, "双击 R2 → 下一首")
+                    cb.onNext()
+                }
+            } else {
+                if (left) lastL2Press = now else lastR2Press = now
+                LogManager.d(TAG, if (left) "L2 单击 → 提示再按一次切上一首" else "R2 单击 → 提示再按一次切下一首")
+                cb.toast(if (left) cb.l2Hint else cb.r2Hint)
+            }
+        }
+        return true
+    }
+
+    /** MENU：按下 = 切换播放模式 / 全屏歌词层；按住 0.9 秒以上松手 = 退出程序（对齐 H700） */
+    private fun handleMenu(event: KeyEvent, cb: Callbacks): Boolean {
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (event.repeatCount == 0) {
+                    menuDownAt = SystemClock.uptimeMillis()
+                    LogManager.d(TAG, "MENU → 播放模式/歌词层")
+                    cb.onMenu()
+                }
+            }
+            KeyEvent.ACTION_UP -> {
+                val held = menuDownAt != 0L && SystemClock.uptimeMillis() - menuDownAt >= MENU_HOLD_MS
+                menuDownAt = 0L
+                if (held) {
+                    LogManager.d(TAG, "长按 MENU → 退出程序")
+                    cb.onMenuHold()
+                }
+            }
+        }
+        return true
     }
 
     /** 处理线控耳机按钮（KEYCODE_HEADSETHOOK / KEYCODE_MEDIA_PLAY_PAUSE）
@@ -121,105 +212,13 @@ object GamepadHelper {
         return true
     }
 
-    /** 判断是否为 A/B 键（用于 LibraryScreen 确认/返回） */
-    fun isABButton(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_BUTTON_A || keyCode == KeyEvent.KEYCODE_BUTTON_B
-
-    /** 判断方向键 */
-    fun isDpadKey(keyCode: Int): Boolean = keyCode in listOf(
-        KeyEvent.KEYCODE_DPAD_UP,
-        KeyEvent.KEYCODE_DPAD_DOWN,
-        KeyEvent.KEYCODE_DPAD_LEFT,
-        KeyEvent.KEYCODE_DPAD_RIGHT
-    )
-
-    /** 判断是否为确认/返回键 */
-    fun isConfirmKey(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
-
-    /** 调整系统媒体音量 */
-    private fun adjustVolume(context: Context, up: Boolean) {
-        try {
-            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val direction = if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
-            audioManager.adjustStreamVolume(
-                AudioManager.STREAM_MUSIC,
-                direction,
-                AudioManager.FLAG_SHOW_UI
-            )
-            LogManager.d(TAG, if (up) "音量+" else "音量-")
-        } catch (e: Exception) {
-            LogManager.w(TAG, "音量调节失败", e)
-        }
-    }
-
-    private fun handleL1(event: KeyEvent, onPrevious: () -> Unit, onPlayPause: () -> Unit, singleTapPrevious: Boolean): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            // L1 按下时如果 R1 已经按着 → 同时按下
-            if (isR1Down) {
-                LogManager.d(TAG, "L+R 同时按下 → 暂停/播放")
-                isL1Down = true
-                onPlayPause()
-                return true
-            }
-            isL1Down = true
-
-            // 双击检测
-            val now = System.currentTimeMillis()
-            val isDouble = (now - lastL1Press) in 1..DOUBLE_TAP_TIMEOUT
-            lastL1Press = now
-            if (isDouble) {
-                LogManager.d(TAG, "双击 L1 → 上一首")
-                onPrevious()
-            } else if (singleTapPrevious) {
-                LogManager.d(TAG, "单击 L1 → 上一首")
-                onPrevious()
-            } else {
-                LogManager.d(TAG, "单击 L1 (忽略)")
-            }
-            return true // 消费所有 DOWN 事件
-        }
-        if (event.action == KeyEvent.ACTION_UP) {
-            isL1Down = false
-            return true
-        }
-        return false
-    }
-
-    private fun handleR1(event: KeyEvent, onNext: () -> Unit, onPlayPause: () -> Unit): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            // R1 按下时如果 L1 已经按着 → 同时按下
-            if (isL1Down) {
-                LogManager.d(TAG, "L+R 同时按下 → 暂停/播放")
-                isR1Down = true
-                onPlayPause()
-                return true
-            }
-            isR1Down = true
-
-            // 双击检测
-            val now = System.currentTimeMillis()
-            val isDouble = (now - lastR1Press) in 1..DOUBLE_TAP_TIMEOUT
-            lastR1Press = now
-            if (isDouble) {
-                LogManager.d(TAG, "双击 R1 → 下一首")
-                onNext()
-            } else {
-                LogManager.d(TAG, "单击 R1 (忽略)")
-            }
-            return true
-        }
-        if (event.action == KeyEvent.ACTION_UP) {
-            isR1Down = false
-            return true
-        }
-        return false
-    }
-
     /** 重置状态 */
     fun reset() {
-        lastL1Press = 0L
-        lastR1Press = 0L
+        lastL2Press = 0L
+        lastR2Press = 0L
         isL1Down = false
         isR1Down = false
+        menuDownAt = 0L
         headsetClickCount = 0
         headsetHandler.removeCallbacks(headsetClickRunnable)
     }

@@ -454,8 +454,8 @@ class MusicService : MediaSessionService() {
                         intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT) as? KeyEvent
                     }
                     if (keyEvent != null) {
-                        // 优先处理线控耳机按钮（单击暂停/播放, 双击下一首, 三击上一首）
-                        // 线控耳机的上一曲直接执行，不需要双击检测
+                        // 线控耳机按钮（单击暂停/播放, 双击下一首, 三击上一首）
+                        // 注：手柄 L1/R1 已按 H700 方案改为切页，不再走媒体键回调
                         val headsetHandled = GamepadHelper.handleHeadsetButton(
                             keyEvent,
                             onPlayPause = {
@@ -465,25 +465,6 @@ class MusicService : MediaSessionService() {
                             onPrevious = { player.seekToPreviousMediaItem() }
                         )
                         if (headsetHandled) return true
-
-                        // 游戏手柄按键：L1 单击/双击行为由上一曲双击开关决定
-                        val handled = GamepadHelper.handleLRKeyEvent(
-                            keyEvent,
-                            onPrevious = {
-                                val prevIndex = player.currentMediaItemIndex
-                                player.seekToPreviousMediaItem()
-                                // 索引没变 → 已到列表开头，手动循环到最后一首
-                                if (player.currentMediaItemIndex == prevIndex && player.mediaItemCount > 0) {
-                                    player.seekToDefaultPosition(player.mediaItemCount - 1)
-                                }
-                            },
-                            onNext = { player.seekToNextMediaItem() },
-                            onPlayPause = {
-                                if (player.isPlaying) player.pause() else player.play()
-                            },
-                            singleTapPrevious = !PlayerStateManager(this@MusicService).isPreviousDoubleTapEnabled()
-                        )
-                        if (handled) return true
                     }
                     return super.onMediaButtonEvent(session, controllerInfo, intent)
                 }

@@ -117,6 +117,9 @@ data class AppStrings(
     val autoPlayOnStartDesc: String get() = map["autoPlayOnStartDesc"]!!
     val gamepadControl: String get() = map["gamepadControl"]!!
     val gamepadControlDesc: String get() = map["gamepadControlDesc"]!!
+    val pressL2Again: String get() = map["pressL2Again"]!!
+    val pressR2Again: String get() = map["pressR2Again"]!!
+    val pressBAgainExit: String get() = map["pressBAgainExit"]!!
     val previousDoubleTap: String get() = map["previousDoubleTap"]!!
     val previousDoubleTapDesc: String get() = map["previousDoubleTapDesc"]!!
     val sleepTimer: String get() = map["sleepTimer"]!!
@@ -487,8 +490,11 @@ val zhStrings by lazy {
             put("pauseOnVolumeZeroDesc", "系统音量降到0时自动暂停播放")
             put("autoPlayOnStart", "启动后自动播放")
             put("autoPlayOnStartDesc", "启动应用后自动从头播放上次的歌曲")
-            put("gamepadControl", "游戏手柄切歌")
-            put("gamepadControlDesc", "L1/R1 双击切歌，Select 暂停/播放")
+            put("gamepadControl", "游戏手柄控制")
+            put("gamepadControlDesc", "L1/R1 切页 · L2/R2 切歌 · START 暂停/播放 · SELECT 全屏 · X 收藏 · Y 模式 · MENU 歌词/模式")
+            put("pressL2Again", "再按一次 L2 切上一曲")
+            put("pressR2Again", "再按一次 R2 切下一曲")
+            put("pressBAgainExit", "再按一次 B 退出程序")
             put("previousDoubleTap", "上一曲双击确认")
             put("previousDoubleTapDesc", "开启后单击只从头播放，双击才切上一曲；关闭后单击直接切歌")
             put("sleepTimer", "睡眠定时器")
@@ -785,13 +791,16 @@ val zhStrings by lazy {
                 "再次点击锁定按钮即可解锁屏幕"
             ),
             "guideGamepadItems" to listOf(
-                "方向键 ↑/↓ = 选择文件夹/歌曲",
-                "方向键 → 或 A 键 = 确认（进入文件夹 / 播放歌曲）",
-                "方向键 ← 或 B 键 = 返回上级",
-                "Select = 暂停/播放",
-                "X = 音量+，Y = 音量-",
-                "双击 L1 = 上一首，双击 R1 = 下一首",
-                "L + R 同时按下 = 暂停/播放",
+                "L1/R1 = 切页（音乐库 / 播放 / 设置 循环）",
+                "L2/R2 = 上一首 / 下一首（连按两次确认）",
+                "START = 暂停/播放，L1 + R1 同按 = 暂停/播放",
+                "SELECT = 全屏播放（再按一次退出）",
+                "X = 红心收藏（音乐库内 = 切换排序）",
+                "Y = 切换播放模式（音乐库内 = 搜索）",
+                "MENU = 切换播放模式（全屏 = 歌词层），长按 MENU = 退出程序",
+                "音乐库：↑↓ 选择，←→ 整页翻页，A 确认，B 返回（根目录连按两次退出）",
+                "播放页：↑↓ 音量加/减，←→ 快退/快进 10 秒，A 暂停/播放，B 返回音乐库",
+                "全屏：↑↓ 上一首/下一首，←→ 快退/快进 10 秒，A 暂停/播放，B 退出全屏",
                 "锁屏时仍可使用手柄操作"
             ),
             "guideStartupItems" to listOf(
@@ -887,7 +896,10 @@ val enStrings by lazy {
             put("autoPlayOnStart", "Auto play on start")
             put("autoPlayOnStartDesc", "Auto play last song from the beginning on app start")
             put("gamepadControl", "Gamepad control")
-            put("gamepadControlDesc", "L1/R1 double-tap to change track, Select to pause/play")
+            put("gamepadControlDesc", "L1/R1 page · L2/R2 track · START pause/play · SELECT fullscreen · X favorite · Y mode · MENU lyrics/mode")
+            put("pressL2Again", "Press L2 again for previous track")
+            put("pressR2Again", "Press R2 again for next track")
+            put("pressBAgainExit", "Press B again to exit")
             put("previousDoubleTap", "Double-tap for previous")
             put("previousDoubleTapDesc", "When on, single tap restarts the song and double tap goes to the previous track; when off, a single tap goes to the previous track")
             put("sleepTimer", "Sleep Timer")
@@ -1184,13 +1196,16 @@ val enStrings by lazy {
                 "Tap lock button again to unlock"
             ),
             "guideGamepadItems" to listOf(
-                "D-pad Up/Down = Select folder/song",
-                "D-pad Right or A = Confirm (enter folder / play song)",
-                "D-pad Left or B = Go back",
-                "Select = Pause/Play",
-                "X = Volume+, Y = Volume-",
-                "Double-tap L1 = Previous, Double-tap R1 = Next",
-                "L + R together = Pause/Play",
+                "L1/R1 = Switch page (library / player / settings)",
+                "L2/R2 = Previous / Next track (press twice to confirm)",
+                "START = Pause/Play, L1 + R1 together = Pause/Play",
+                "SELECT = Fullscreen (press again to exit)",
+                "X = Favorite (in library = switch sort order)",
+                "Y = Play mode (in library = search)",
+                "MENU = Play mode (fullscreen = lyrics layer), hold MENU = exit app",
+                "Library: ↑↓ select, ←→ page up/down, A confirm, B back (press B twice at root to exit)",
+                "Player: ↑↓ volume up/down, ←→ seek 10s, A pause/play, B back to library",
+                "Fullscreen: ↑↓ previous/next track, ←→ seek 10s, A pause/play, B exit fullscreen",
                 "Gamepad works on lock screen too"
             ),
             "guideStartupItems" to listOf(
@@ -1285,8 +1300,11 @@ val jaStrings by lazy {
             put("pauseOnVolumeZeroDesc", "システム音量が0になると自動で一時停止")
             put("autoPlayOnStart", "起動時に自動再生")
             put("autoPlayOnStartDesc", "アプリ起動時に前の曲を最初から自動再生")
-            put("gamepadControl", "ゲームパッド切替")
-            put("gamepadControlDesc", "L1/R1ダブルタップで曲切替、Selectで再生/一時停止")
+            put("gamepadControl", "ゲームパッド操作")
+            put("gamepadControlDesc", "L1/R1 ページ切替 · L2/R2 曲送り · START 再生/一時停止 · SELECT 全画面 · X お気に入り · Y モード · MENU 歌詞/モード")
+            put("pressL2Again", "もう一度 L2 で前の曲へ")
+            put("pressR2Again", "もう一度 R2 で次の曲へ")
+            put("pressBAgainExit", "もう一度 B で終了")
             put("previousDoubleTap", "前の曲のダブルタップ確認")
             put("previousDoubleTapDesc", "オン：シングルタップで曲の先頭に戻り、ダブルタップで前の曲；オフ：シングルタップで前の曲")
             put("sleepTimer", "スリープタイマー")
@@ -1581,13 +1599,16 @@ val jaStrings by lazy {
                 "ロックボタンを再度タップでロック解除"
             ),
             "guideGamepadItems" to listOf(
-                "十字キー ↑/↓ = フォルダ/曲を選択",
-                "十字キー → または A = 確認（フォルダ入力 / 曲再生）",
-                "十字キー ← または B = 上に戻る",
-                "Select = 一時停止/再生",
-                "X = 音量+、Y = 音量-",
-                "L1 ダブルタップ = 前へ、R1 ダブルタップ = 次へ",
-                "L + R 同時押し = 一時停止/再生",
+                "L1/R1 = ページ切替（ライブラリ / 再生 / 設定）",
+                "L2/R2 = 前の曲 / 次の曲（2回押しで確定）",
+                "START = 再生/一時停止、L1 + R1 同時押し = 再生/一時停止",
+                "SELECT = 全画面再生（もう一度押して終了）",
+                "X = お気に入り（ライブラリ内 = 並び替え切替）",
+                "Y = 再生モード切替（ライブラリ内 = 検索）",
+                "MENU = 再生モード切替（全画面 = 歌詞レイヤー）、MENU 長押し = 終了",
+                "ライブラリ：↑↓ 選択、←→ ページ送り、A 決定、B 戻る（ルートで2回押し = 終了）",
+                "再生ページ：↑↓ 音量＋/－、←→ 10秒早送り/戻し、A 再生/一時停止、B ライブラリへ",
+                "全画面：↑↓ 前の曲/次の曲、←→ 10秒早送り/戻し、A 再生/一時停止、B 全画面を終了",
                 "ロック画面でもゲームパッド操作が可能"
             ),
             "guideStartupItems" to listOf(
@@ -1682,8 +1703,11 @@ val zhTwStrings by lazy {
             put("pauseOnVolumeZeroDesc", "系統音量降到0時自動暫停播放")
             put("autoPlayOnStart", "啟動後自動播放")
             put("autoPlayOnStartDesc", "啟動應用後自動從頭播放上次的歌曲")
-            put("gamepadControl", "遊戲手把切歌")
-            put("gamepadControlDesc", "L1/R1 雙擊切歌，Select 暫停/播放")
+            put("gamepadControl", "遊戲手把控制")
+            put("gamepadControlDesc", "L1/R1 切頁 · L2/R2 切歌 · START 暫停/播放 · SELECT 全螢幕 · X 收藏 · Y 模式 · MENU 歌詞/模式")
+            put("pressL2Again", "再按一次 L2 切上一曲")
+            put("pressR2Again", "再按一次 R2 切下一曲")
+            put("pressBAgainExit", "再按一次 B 退出程式")
             put("previousDoubleTap", "上一曲雙擊確認")
             put("previousDoubleTapDesc", "開啟後單擊只從頭播放，雙擊才切上一曲；關閉後單擊直接切歌")
             put("sleepTimer", "睡眠定時器")
@@ -1973,13 +1997,16 @@ val zhTwStrings by lazy {
                 "再次點擊鎖定按鈕即可解鎖螢幕"
             ),
             "guideGamepadItems" to listOf(
-                "方向鍵 ↑/↓ = 選擇資料夾/歌曲",
-                "方向鍵 → 或 A 鍵 = 確認（進入資料夾 / 播放歌曲）",
-                "方向鍵 ← 或 B 鍵 = 返回上級",
-                "Select = 暫停/播放",
-                "X = 音量+，Y = 音量-",
-                "雙擊 L1 = 上一首，雙擊 R1 = 下一首",
-                "L + R 同時按下 = 暫停/播放",
+                "L1/R1 = 切頁（音樂庫 / 播放 / 設定 循環）",
+                "L2/R2 = 上一首 / 下一首（連按兩次確認）",
+                "START = 暫停/播放，L1 + R1 同按 = 暫停/播放",
+                "SELECT = 全螢幕播放（再按一次退出）",
+                "X = 紅心收藏（音樂庫內 = 切換排序）",
+                "Y = 切換播放模式（音樂庫內 = 搜尋）",
+                "MENU = 切換播放模式（全螢幕 = 歌詞層），長按 MENU = 退出程式",
+                "音樂庫：↑↓ 選擇，←→ 整頁翻頁，A 確認，B 返回（根目錄連按兩次退出）",
+                "播放頁：↑↓ 音量加/減，←→ 快退/快進 10 秒，A 暫停/播放，B 返回音樂庫",
+                "全螢幕：↑↓ 上一首/下一首，←→ 快退/快進 10 秒，A 暫停/播放，B 退出全螢幕",
                 "鎖屏時仍可使用手把操作"
             ),
             "guideStartupItems" to listOf(
@@ -2074,8 +2101,11 @@ val koStrings by lazy {
             put("pauseOnVolumeZeroDesc", "시스템 볼륨이 0이 되면 자동 일시정지")
             put("autoPlayOnStart", "시작 후 자동 재생")
             put("autoPlayOnStartDesc", "앱 시작 후 이전 곡을 자동으로 처음부터 재생")
-            put("gamepadControl", "게임패드")
-            put("gamepadControlDesc", "L1/R1 더블탭으로 곡 전환, Select 일시정지/재생")
+            put("gamepadControl", "게임패드 제어")
+            put("gamepadControlDesc", "L1/R1 페이지 전환 · L2/R2 곡 전환 · START 일시정지/재생 · SELECT 전체 화면 · X 즐겨찾기 · Y 모드 · MENU 가사/모드")
+            put("pressL2Again", "L2를 한 번 더 누르면 이전 곡")
+            put("pressR2Again", "R2를 한 번 더 누르면 다음 곡")
+            put("pressBAgainExit", "B를 한 번 더 누르면 종료")
             put("previousDoubleTap", "이전 곡 더블탭 확인")
             put("previousDoubleTapDesc", "켜면 한 번 탭 시 곡 처음부터 재생, 두 번 탭해야 이전 곡. 끄면 한 번 탭으로 이전 곡")
             put("sleepTimer", "수면 타이머")
@@ -2365,13 +2395,16 @@ val koStrings by lazy {
                 "잠금 버튼을 다시 탭하여 잠금 해제"
             ),
             "guideGamepadItems" to listOf(
-                "십자키 ↑/↓ = 폴더/곡 선택",
-                "십자키 → 또는 A = 확인",
-                "십자키 ← 또는 B = 뒤로 가기",
-                "Select = 일시정지/재생",
-                "X = 볼륨+, Y = 볼륨-",
-                "L1 더블탭 = 이전, R1 더블탭 = 다음",
-                "L + R 동시 = 일시정지/재생",
+                "L1/R1 = 페이지 전환 (라이브러리 / 재생 / 설정)",
+                "L2/R2 = 이전 곡 / 다음 곡 (두 번 눌러 확인)",
+                "START = 일시정지/재생, L1 + R1 동시 = 일시정지/재생",
+                "SELECT = 전체 화면 재생 (다시 누르면 종료)",
+                "X = 즐겨찾기 (라이브러리 = 정렬 전환)",
+                "Y = 재생 모드 전환 (라이브러리 = 검색)",
+                "MENU = 재생 모드 전환 (전체 화면 = 가사 레이어), MENU 길게 = 종료",
+                "라이브러리: ↑↓ 선택, ←→ 페이지 이동, A 확인, B 뒤로 (루트에서 두 번 = 종료)",
+                "재생 페이지: ↑↓ 볼륨 +/-, ←→ 10초 앞/뒤, A 일시정지/재생, B 라이브러리로",
+                "전체 화면: ↑↓ 이전/다음 곡, ←→ 10초 앞/뒤, A 일시정지/재생, B 전체 화면 종료",
                 "잠금 화면에서도 게임패드 작동"
             ),
             "guideStartupItems" to listOf(

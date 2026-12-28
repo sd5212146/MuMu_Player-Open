@@ -6,9 +6,11 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -51,7 +53,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.mumuplayer.data.model.PlayerTheme
 import com.example.mumuplayer.data.device.CoverScreenAdapter
+import com.example.mumuplayer.data.repository.FavoritesManager
 import com.example.mumuplayer.data.repository.ThemeRepository
+import com.example.mumuplayer.ui.screens.LibraryKeyBridge
 import com.example.mumuplayer.ui.screens.LibraryScreen
 import com.example.mumuplayer.ui.screens.NowPlayingScreen
 import com.example.mumuplayer.ui.screens.SettingsScreen
@@ -228,44 +232,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** 拦截游戏手柄按键 */
-    @Suppress("RestrictedApi")
+    /**
+     * 全局手柄按键处理器：由 MainContent 注册（对齐 H700 系列按键方案）。
+     * 返回 true 表示按键已消费。
+     */
+    internal var gamepadKeyHandler: ((KeyEvent) -> Boolean)? = null
+
+    /** 统一的按键入口：先交手柄全局分发，未消费再走系统默认 */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val vm = playerViewModel ?: return super.dispatchKeyEvent(event)
-
-        // 方向键 + A/B 让 Compose 层处理（LibraryScreen 导航+确认/返回）
-        if (GamepadHelper.isDpadKey(event.keyCode) ||
-            GamepadHelper.isABButton(event.keyCode)
-        ) {
-            return super.dispatchKeyEvent(event)
-        }
-
-        // 用户关闭了游戏手柄控制时跳过按键处理
-        val stateManager = PlayerStateManager(this)
-        if (!stateManager.isGamepadEnabled()) return super.dispatchKeyEvent(event)
-
-        // L1/R1 切歌 + L+R 暂停（L1 单击/双击行为由上一曲双击开关决定）
-        if (GamepadHelper.handleLRKeyEvent(
-                event,
-                onPrevious = { vm.skipToPrevious() },
-                onNext = { vm.playNext() },
-                onPlayPause = { vm.togglePlayPause() },
-                singleTapPrevious = !stateManager.isPreviousDoubleTapEnabled()
-            )
-        ) {
-            return true
-        }
-
-        // Select → 暂停/播放, X → 音量+, Y → 音量-
-        if (GamepadHelper.handleGlobalKeyEvent(
-                event,
-                context = this,
-                onPlayPause = { vm.togglePlayPause() }
-            )
-        ) {
-            return true
-        }
-
+        gamepadKeyHandler?.let { if (it(event)) return true }
         return super.dispatchKeyEvent(event)
     }
 
@@ -424,6 +399,149 @@ fun MainContent(
     }
 
     var isFullScreen by remember { mutableStateOf(false) }
+    // 全屏歌词层状态提升到这里：手柄的 SELECT / MENU 键要能控制它（对齐 H700）
+    var showLyricsOverlay by remember { mutableStateOf(false) }
+
+    // ===== 手柄全局按键（方案对齐 H700 系列；入口 MainActivity.dispatchKeyEvent）=====
+    // L1/R1 切页 · L2/R2 切歌(双击确认) · START 暂停/播放 · SELECT 全屏 ·
+    // X 收藏(音乐库=排序) · Y 模式(音乐库=搜索) · MENU 模式/歌词层 · 长按 MENU 退出
+    val gamepadContext = LocalContext.current
+
+    // 设置页 B 键防抖：按住手柄键时系统会发 repeatCount>0 的重复 DOWN，
+    // 一次长按会把「二级页→设置根→播放页→音乐库」连跳多级；250ms 内只认一次。
+    var lastSettingsBackAt by remember { mutableLongStateOf(0L) }
+
+    fun seekRelativeBy(deltaMs: Long) {
+        var target = playerViewModel.currentPosition.value + deltaMs
+        if (target < 0L) target = 0L
+        val dur = playerViewModel.duration.value
+        if (dur > 0L && target > dur) target = dur
+        playerViewModel.seekTo(target)
+    }
+
+    /** 播放页 ↑↓ 调系统媒体音量（与无硬件音量键的掌机版本一致） */
+    fun adjustMediaVolume(up: Boolean) {
+        try {
+            val am = gamepadContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+            am.adjustStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                if (up) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                AudioManager.FLAG_SHOW_UI
+            )
+            LogManager.d("GamepadKey", if (up) "↑ → 音量+" else "↓ → 音量-")
+        } catch (_: Exception) { }
+    }
+
+    fun handleGamepadKey(event: KeyEvent): Boolean {
+        if (!PlayerStateManager(gamepadContext).isGamepadEnabled()) return false
+
+        val kc = event.keyCode
+        val down = event.action == KeyEvent.ACTION_DOWN
+
+        // 音乐库页内按键（方向键 / A / B / X 排序 / Y 搜索）交给 LibraryScreen（它持有游标等状态）
+        if (selectedTab == 0 && LibraryKeyBridge.handle(event)) return true
+
+        val callbacks = GamepadHelper.Callbacks(
+            onPlayPause = { playerViewModel.togglePlayPause() },
+            onPrevious = { playerViewModel.skipToPrevious() },
+            onNext = { playerViewModel.playNext() },
+            onPagePrev = {
+                selectedTab = (selectedTab + 2) % 3
+                isFullScreen = false
+                showLyricsOverlay = false
+            },
+            onPageNext = {
+                selectedTab = (selectedTab + 1) % 3
+                isFullScreen = false
+                showLyricsOverlay = false
+            },
+            onToggleFullScreen = {
+                if (isFullScreen) {
+                    isFullScreen = false
+                    showLyricsOverlay = false
+                } else if (playerViewModel.currentSong.value != null) {
+                    selectedTab = 1
+                    isFullScreen = true
+                    showLyricsOverlay = true   // H700：SELECT 进全屏默认带歌词层
+                }
+            },
+            onX = {
+                val song = playerViewModel.currentSong.value
+                if (song != null) FavoritesManager(gamepadContext).toggle(song.id)
+            },
+            onY = { playerViewModel.togglePlayMode() },
+            onMenu = {
+                if (isFullScreen) showLyricsOverlay = !showLyricsOverlay
+                else playerViewModel.togglePlayMode()
+            },
+            onMenuHold = {
+                LogManager.i("GamepadKey", "长按 MENU → 退出程序")
+                try {
+                    gamepadContext.stopService(Intent(gamepadContext, MusicService::class.java))
+                } catch (_: Exception) { }
+                (activity as? android.app.Activity)?.finishAffinity()
+            },
+            l2Hint = strings.pressL2Again,
+            r2Hint = strings.pressR2Again,
+            toast = { Toast.makeText(gamepadContext, it, Toast.LENGTH_SHORT).show() }
+        )
+        if (GamepadHelper.handleGlobalKey(event, callbacks)) return true
+
+        if (isFullScreen) {
+            // 全屏（对齐 H700 _handle_full）：A 暂停/播放 · B 退出 · ↑↓ 切歌 · ←→ 快退/快进 10 秒
+            when (kc) {
+                KeyEvent.KEYCODE_BUTTON_A -> { if (down && event.repeatCount == 0) playerViewModel.togglePlayPause(); return true }
+                KeyEvent.KEYCODE_BUTTON_B -> {
+                    if (down && event.repeatCount == 0) { isFullScreen = false; showLyricsOverlay = false }
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> { if (down) playerViewModel.playPrevious(); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) playerViewModel.playNext(); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { if (down) seekRelativeBy(-10_000L); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { if (down) seekRelativeBy(10_000L); return true }
+            }
+            return false
+        }
+
+        if (selectedTab == 1) {
+            // 播放页：↑↓ 音量加/减 · A 暂停/播放 · B 回音乐库 · ←→ 快退/快进 10 秒
+            when (kc) {
+                KeyEvent.KEYCODE_BUTTON_A -> { if (down && event.repeatCount == 0) playerViewModel.togglePlayPause(); return true }
+                KeyEvent.KEYCODE_BUTTON_B -> { if (down && event.repeatCount == 0) selectedTab = 0; return true }
+                KeyEvent.KEYCODE_DPAD_UP -> { if (down) adjustMediaVolume(up = true); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { if (down) adjustMediaVolume(up = false); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { if (down) seekRelativeBy(-10_000L); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { if (down) seekRelativeBy(10_000L); return true }
+            }
+            return false
+        }
+
+        if (selectedTab == 2 && kc == KeyEvent.KEYCODE_BUTTON_B) {
+            // 设置页：B = 系统返回（与 H700 的“B 返回上一层 / 回播放页”一致）。
+            // 只在首次按下触发：丢掉按住产生的 repeat 事件，且 250ms 内连击只算一次，
+            // 否则一次长按/连击会把 二级页→设置根→播放页→音乐库 连弹好几级。
+            if (down && event.repeatCount == 0) {
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastSettingsBackAt > 250L) {
+                    lastSettingsBackAt = now
+                    (activity as? androidx.activity.ComponentActivity)?.onBackPressedDispatcher?.onBackPressed()
+                }
+            }
+            return true
+        }
+        return false
+    }
+
+    val currentGamepadKeyHandler = rememberUpdatedState(newValue = { e: KeyEvent -> handleGamepadKey(e) })
+    DisposableEffect(activity) {
+        val registered: (KeyEvent) -> Boolean = { e -> currentGamepadKeyHandler.value(e) }
+        if (activity is MainActivity) activity.gamepadKeyHandler = registered
+        onDispose {
+            if (activity is MainActivity && activity.gamepadKeyHandler === registered) {
+                activity.gamepadKeyHandler = null
+            }
+        }
+    }
 
     // 导航到播放页时启动进度更新协程
     LaunchedEffect(isPlaying, selectedTab) {
@@ -572,8 +690,13 @@ fun MainContent(
                                 walkmanTheme = walkmanTheme,
                                 isFullScreen = isFullScreen,
                                 padding = padding,
-                                onFullScreenChange = { isFullScreen = it },
-                                onBackToLibrary = { selectedTab = 0 }
+                                onFullScreenChange = { fs ->
+                                    isFullScreen = fs
+                                    if (!fs) showLyricsOverlay = false
+                                },
+                                onBackToLibrary = { selectedTab = 0 },
+                                showLyricsOverlay = showLyricsOverlay,
+                                onToggleLyrics = { showLyricsOverlay = !showLyricsOverlay }
                             )
                         }
                         2 -> {
@@ -706,7 +829,9 @@ private fun NowPlayingTab(
     isFullScreen: Boolean,
     padding: PaddingValues,
     onFullScreenChange: (Boolean) -> Unit,
-    onBackToLibrary: () -> Unit
+    onBackToLibrary: () -> Unit,
+    showLyricsOverlay: Boolean = false,
+    onToggleLyrics: () -> Unit = {}
 ) {
     val currentSong by playerViewModel.currentSong.collectAsState()
     val isPlaying by playerViewModel.isPlaying.collectAsState()
@@ -738,6 +863,8 @@ private fun NowPlayingTab(
         playMode = playMode,
         playerTheme = walkmanTheme,
         isFullScreen = isFullScreen,
+        showLyricsOverlay = showLyricsOverlay,
+        onToggleLyrics = onToggleLyrics,
         lyricsFontScale = lyricsFontScale,
         playbackSpeed = playbackSpeed,
         isPortraitMode = effectivePortraitMode,

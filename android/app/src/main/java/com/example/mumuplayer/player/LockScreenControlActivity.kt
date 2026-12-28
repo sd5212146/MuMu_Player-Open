@@ -255,7 +255,7 @@ class LockScreenControlActivity : ComponentActivity() {
         finish()
     }
 
-    /** 拦截游戏手柄按键（L1/R1 双击切歌，Select 暂停/播放等） */
+    /** 拦截游戏手柄按键（按键方案对齐 H700：L2/R2 切歌，START/A 暂停/播放，B 退出锁屏） */
     @Suppress("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val player = PlayerController.getInstance(this)
@@ -265,30 +265,32 @@ class LockScreenControlActivity : ComponentActivity() {
         val stateManager = PlayerStateManager(this)
         if (!stateManager.isGamepadEnabled()) return super.dispatchKeyEvent(event)
 
-        // L1/R1 切歌 + L+R 暂停（L1 单击/双击行为由上一曲双击开关决定）
-        if (GamepadHelper.handleLRKeyEvent(
-                event,
-                onPrevious = { player.seekToPreviousMediaItem() },
-                onNext = { player.seekToNextMediaItem() },
-                onPlayPause = {
-                    if (player.isPlaying) player.pause() else player.play()
-                },
-                singleTapPrevious = !stateManager.isPreviousDoubleTapEnabled()
-            )
-        ) {
-            return true
+        val togglePlay = {
+            if (player.isPlaying) player.pause() else player.play()
         }
+        val callbacks = GamepadHelper.Callbacks(
+            onPlayPause = togglePlay,
+            onPrevious = { player.seekToPreviousMediaItem() },
+            onNext = { player.seekToNextMediaItem() },
+            onPagePrev = { },
+            onPageNext = { },
+            onToggleFullScreen = { },
+            onX = { },
+            onY = { },
+            onMenu = { },
+            onMenuHold = { },
+            l2Hint = "再按一次 L2 切上一曲",
+            r2Hint = "再按一次 R2 切下一曲",
+            toast = { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_SHORT).show() }
+        )
+        if (GamepadHelper.handleGlobalKey(event, callbacks)) return true
 
-        // Select → 暂停/播放, X → 音量+, Y → 音量-
-        if (GamepadHelper.handleGlobalKeyEvent(
-                event,
-                context = this,
-                onPlayPause = {
-                    if (player.isPlaying) player.pause() else player.play()
-                }
-            )
-        ) {
-            return true
+        // A = 暂停/播放，B = 退出锁屏回主界面
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_A -> { togglePlay(); return true }
+                KeyEvent.KEYCODE_BUTTON_B -> { finishAndGoToApp(); return true }
+            }
         }
 
         return super.dispatchKeyEvent(event)

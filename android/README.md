@@ -1,6 +1,6 @@
 # MuMu Player - Android 音乐播放器 / Android Music Player
 
-![Version](https://img.shields.io/badge/version-1.0.12-blue)
+![Version](https://img.shields.io/badge/version-1.0.12c-blue)
 ![Platform](https://img.shields.io/badge/platform-Android%209%2B-brightgreen)
 
 <p align="center">
@@ -95,7 +95,7 @@
 - **音量归零暂停**：系统音量降到 0 时自动暂停播放
 
 ### 🎮 其他特色 / Additional Features
-- **游戏手柄**：L1/R1 双击切歌，Select 暂停/播放，方向键导航，X/Y 调音量，L+R 暂停（适配 RG Rotate 肩键）
+- **游戏手柄**：按键方案与 H700 系列统一：L1/R1 切页、L2/R2 切歌、START 暂停/播放、SELECT 全屏、X 收藏/排序、Y 模式/搜索、MENU 歌词层/模式（长按退出）、方向键 + A/B 导航（适配 RG Rotate 肩键）
 - **NAS 播放**：支持 HTTP 协议扫描和播放 NAS 上的音乐
 - **均衡器**：内置均衡器界面，支持多种预设（摇滚、爵士、古典等）+ 自定义频段调节
 - **歌词/封面管理**：管理歌词写入、内嵌歌词加载、封面来源等
@@ -216,7 +216,7 @@
 | 锁屏控制 | 开启后锁屏时显示播放控制界面 |
 | 通知栏控件 | 开启后通知栏显示播放控制（Android 13 兼容） |
 | 音量归零暂停 | 系统音量降到 0 时自动暂停播放 |
-| 游戏手柄 | 开启后支持 L1/R1 切歌、方向键导航等 |
+| 游戏手柄 | 开启后支持手柄按键操作（方案与 H700 系列统一，见「手柄操作」） |
 | 均衡器 | 打开内置均衡器（预设 + 自定义频段） |
 | 启动后自动播放 | 应用启动时自动继续上次播放 |
 | 清空缓存 | 一键清除应用缓存数据 |
@@ -247,15 +247,17 @@
 
 | 按键 | 功能 |
 |------|------|
-| L1（双击） | 上一首 |
-| R1（双击） | 下一首 |
-| Select | 暂停/播放 |
-| L + R（同时按下） | 暂停/播放 |
-| 方向键 ← / B 键 | 返回上级 |
-| X 键 | 音量 + |
-| Y 键 | 音量 - |
-| 方向键 ↑↓ | 切换列表选中项 |
-| 方向键 → | 确认/进入 |
+| L1 / R1 | 切换页面（音乐库 / 播放 / 设置） |
+| L2 / R2 | 上一首 / 下一首（连按两次确认） |
+| START | 暂停/播放（L1 + R1 同按 = 暂停/播放） |
+| SELECT | 全屏播放（再按一次退出） |
+| X | 红心收藏（音乐库内 = 切换排序） |
+| Y | 切换播放模式（音乐库内 = 搜索） |
+| MENU | 切换播放模式（全屏 = 歌词层），长按退出程序 |
+| 方向键 ↑↓ | 音乐库：选择；播放页：音量加/减；全屏：上一首/下一首 |
+| 方向键 ←→ | 音乐库：整页翻页；播放/全屏：快退/快进 10 秒 |
+| A | 确认 / 播放页暂停播放 |
+| B | 返回（音乐库根目录连按两次退出程序） |
 
 ### 通知栏 / Notification
 
@@ -408,7 +410,7 @@ Released in May 2026, the **Anbernic RG Rotate** is a swivel-screen Android hand
 - **Pause on volume zero**: auto-pause when system volume reaches 0
 
 ### 🎮 Additional
-- Gamepad: L1/R1 double-tap prev/next, Select play/pause, D-pad navigation, X/Y volume, L+R play/pause
+- Gamepad: same key layout as the H700 series — L1/R1 switch page, L2/R2 change track (double press to confirm), START play/pause, SELECT fullscreen, X favorite (library = sort), Y play mode (library = search), MENU lyrics/mode (hold = exit), D-pad + A/B navigation
 - NAS (HTTP) network music scanning and playback
 - **Built-in equalizer** with presets (Rock, Jazz, Classic, etc.) + custom band adjustment
 - Lyrics/cover management (write lyrics, embedded lyrics, cover sources)

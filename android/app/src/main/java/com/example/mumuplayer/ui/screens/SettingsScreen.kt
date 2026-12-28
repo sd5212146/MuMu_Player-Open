@@ -99,6 +99,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -108,14 +109,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -189,6 +194,29 @@ fun SettingsScreen(
     var showSleepTimerPage by remember { mutableStateOf(false) }
     // 根页 6 项分组：null=根页；ui/audio/func/media/data=对应分组页（与 H700/MIYOO 同一分组逻辑）
     var settingsGroup by remember { mutableStateOf<String?>(null) }
+    // 设置页焦点管理（手柄/方向键操作时）：
+    // 分组页内容离场后 Compose 会把焦点丢给第一个可聚焦节点（底部导航「音乐库」），看着像跳页。
+    // 进分组页时清掉这个漂走的焦点；B 返回时把焦点还给刚才的分组行。
+    val focusManager = LocalFocusManager.current
+    val groupFocusRequesters = remember {
+        mapOf(
+            "ui" to FocusRequester(), "audio" to FocusRequester(),
+            "func" to FocusRequester(), "media" to FocusRequester(), "data" to FocusRequester()
+        )
+    }
+    var lastSettingsGroup by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(settingsGroup) {
+        val g = settingsGroup
+        if (g != null) {
+            lastSettingsGroup = g
+            focusManager.clearFocus()
+        } else if (lastSettingsGroup != null) {
+            val back = lastSettingsGroup
+            lastSettingsGroup = null
+            withFrameNanos { }
+            runCatching { groupFocusRequesters[back]?.requestFocus() }
+        }
+    }
     val mainScrollState = rememberScrollState()
     var refreshToggle by remember { mutableStateOf(false) }
 
@@ -290,6 +318,7 @@ fun SettingsScreen(
             showSleepTimerPage = showSleepTimerPage,
             settingsGroup = settingsGroup,
             onSelectGroup = { settingsGroup = it },
+            groupFocusRequesters = groupFocusRequesters,
             mainScrollState = mainScrollState,
             songs = songs,
             isScanning = isScanning,
@@ -409,6 +438,7 @@ private fun SettingsPageContent(
     showSleepTimerPage: Boolean,
     settingsGroup: String?,
     onSelectGroup: (String?) -> Unit,
+    groupFocusRequesters: Map<String, FocusRequester> = emptyMap(),
     mainScrollState: androidx.compose.foundation.ScrollState,
     currentThemeId: String,
     songs: List<Song>,
@@ -540,7 +570,8 @@ private fun SettingsPageContent(
                 onShowLanguagePage = onShowLanguagePage,
                 onShowSkipSmallFolderPage = onShowSkipSmallFolderPage,
                 onShowSleepTimerPage = onShowSleepTimerPage,
-                onSelectGroup = onSelectGroup
+                onSelectGroup = onSelectGroup,
+                groupFocusRequesters = groupFocusRequesters
             )
         }
     }
@@ -1465,6 +1496,14 @@ private fun GuidePage(padding: PaddingValues, context: android.content.Context) 
 
 /** 版本变化说明（关于页展示，最新在前）—— 口径与 H700/MIYOO 的 Updata.txt 一致 */
 private val CHANGELOG: List<Pair<String, List<String>>> = listOf(
+    "v1.0.12c" to listOf(
+        "手柄按键方案对齐 H700 系列：L1/R1 切页、L2/R2 切歌（连按两次确认）、START 暂停/播放、SELECT 全屏、X 收藏（音乐库内=换排序）、Y 模式（音乐库内=搜索）、MENU 歌词层/模式（长按退出程序）",
+        "音乐库：方向键 ←→ 整页翻页，A 确认，B 返回（根目录连按两次退出程序），X 切换排序，Y 搜索",
+        "播放页：↑↓ 音量加/减、←→ 快退/快进 10 秒、A 暂停/播放、B 返回音乐库；全屏：↑↓ 切歌、←→ 快退/快进 10 秒、A 暂停/播放、B 退出",
+        "「游戏手柄」开关默认开启；锁屏页按键同步（L2/R2 切歌、START/A 暂停、B 退出锁屏）",
+        "修复：设置页用方向键/手柄进入二级菜单再按 B 返回时，焦点跑到「音乐库」的问题（现在会回到原来的分组行）",
+        "修复：设置页二级菜单按 B 偶尔连跳多级（跑到播放页/音乐库）的问题——按住产生的重复键/连击现在只算一次"
+    ),
     "v1.0.12" to listOf(
         "新增「扫描视频文件(听视频)」：mp4/mkv 等视频也能入库，只放声音；视频一律不联网取歌词/封面",
         "「跳过异常时长歌曲」改为异常时长（<15s 或 >12min）不入库也不联网，与扫描视频互斥",
@@ -2548,16 +2587,19 @@ private fun MainSettingsPage(
     onShowLanguagePage: () -> Unit,
     onShowSkipSmallFolderPage: () -> Unit,
     onShowSleepTimerPage: () -> Unit,
-    onSelectGroup: (String?) -> Unit
+    onSelectGroup: (String?) -> Unit,
+    groupFocusRequesters: Map<String, FocusRequester> = emptyMap()
 ) {
     val strings = currentAppStrings()
+    fun groupModifier(key: String): Modifier =
+        groupFocusRequesters[key]?.let { Modifier.focusRequester(it) } ?: Modifier
     Column(modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(mainScrollState).padding(horizontal = 16.dp, vertical = 8.dp)) {
         // 根页只放 6 项分组（2026-12-21 与 H700/MIYOO 统一）；点进去才是具体选项
-        SettingGroupRow(Icons.Default.Palette, strings.uiSettings) { onSelectGroup("ui") }
-        SettingGroupRow(Icons.Default.Equalizer, strings.audioSettings) { onSelectGroup("audio") }
-        SettingGroupRow(Icons.Default.Settings, strings.functionSettings) { onSelectGroup("func") }
-        SettingGroupRow(Icons.Default.Subtitles, strings.lyricsAndCover) { onSelectGroup("media") }
-        SettingGroupRow(Icons.Default.Info, strings.dataAndAbout) { onSelectGroup("data") }
+        SettingGroupRow(Icons.Default.Palette, strings.uiSettings, modifier = groupModifier("ui")) { onSelectGroup("ui") }
+        SettingGroupRow(Icons.Default.Equalizer, strings.audioSettings, modifier = groupModifier("audio")) { onSelectGroup("audio") }
+        SettingGroupRow(Icons.Default.Settings, strings.functionSettings, modifier = groupModifier("func")) { onSelectGroup("func") }
+        SettingGroupRow(Icons.Default.Subtitles, strings.lyricsAndCover, modifier = groupModifier("media")) { onSelectGroup("media") }
+        SettingGroupRow(Icons.Default.Info, strings.dataAndAbout, modifier = groupModifier("data")) { onSelectGroup("data") }
         // 末项：退出程序（与 H700/MIYOO 一致，直接执行不走二级页）
         SettingGroupRow(Icons.Default.Close, strings.exitApp,
             tint = MaterialTheme.colorScheme.error) {
@@ -2577,10 +2619,11 @@ private fun SettingGroupRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp)
+        modifier.fillMaxWidth().padding(vertical = 4.dp)
             .heightIn(min = 68.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)

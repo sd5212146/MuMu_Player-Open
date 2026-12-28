@@ -138,6 +138,8 @@ fun NowPlayingScreen(
     playMode: PlayMode,
     playerTheme: PlayerTheme,
     isFullScreen: Boolean,
+    showLyricsOverlay: Boolean = false,
+    onToggleLyrics: () -> Unit = {},
     lyricsFontScale: Float = 1f,
     playbackSpeed: Float = 1f,
     isPortraitMode: Boolean = false,
@@ -166,7 +168,6 @@ fun NowPlayingScreen(
     val lyricsOffsetManager = remember { LyricsOffsetManager(context) }
     val lyricsCoverSettings = remember { LyricsCoverSettings(context) }
     val scope = rememberCoroutineScope()
-    var showLyricsOverlay by remember { mutableStateOf(false) }
     var lyricsResult by remember { mutableStateOf(LyricsResult(emptyList(), "")) }
     var networkAlbumArtUrl by remember { mutableStateOf<String?>(null) }
     var isAlbumArtLoading by remember { mutableStateOf(false) }
@@ -594,7 +595,7 @@ fun NowPlayingScreen(
                 showLyricsOverlay = showLyricsOverlay,
                 timeOffset = 0L,
                 onRequestOffsetDialog = { showOffsetDialog = true },
-                onToggleLyrics = { showLyricsOverlay = !showLyricsOverlay },
+                onToggleLyrics = onToggleLyrics,
                 onSearchLyrics = onSearchLyrics,
                 onFullScreenChange = onFullScreenChange,
                 onPlayPause = onPlayPause,

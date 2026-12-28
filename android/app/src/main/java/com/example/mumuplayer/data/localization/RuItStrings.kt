@@ -65,8 +65,11 @@ val ruStrings by lazy {
             put("pauseOnVolumeZeroDesc", "Автопауза при громкости 0")
             put("autoPlayOnStart", "Авто-воспроизведение при запуске")
             put("autoPlayOnStartDesc", "Автоматически воспроизводить первую песню")
-            put("gamepadControl", "Геймпад")
-            put("gamepadControlDesc", "L1/R1 двойное нажатие, Select пауза/воспроизведение")
+            put("gamepadControl", "Управление геймпадом")
+            put("gamepadControlDesc", "L1/R1 страница · L2/R2 трек · START пауза/воспроизведение · SELECT полный экран · X избранное · Y режим · MENU текст/режим")
+            put("pressL2Again", "Нажмите L2 ещё раз для предыдущего трека")
+            put("pressR2Again", "Нажмите R2 ещё раз для следующего трека")
+            put("pressBAgainExit", "Нажмите B ещё раз для выхода")
             put("previousDoubleTap", "Двойное нажатие для предыдущей")
             put("previousDoubleTapDesc", "Вкл.: одно нажатие перезапускает трек, двойное — переключает на предыдущий; Выкл.: одно нажатие сразу переключает на предыдущий")
             put("openSystemEqualizer", "Открыть системный эквалайзер")
@@ -240,7 +243,7 @@ val ruStrings by lazy {
             "guideLockControlItems" to listOf("При активации: управление на экране блокировки", "Предыдущая/Следующая/Пауза/Прогресс", "Текст внизу", "Кнопка блокировки отключаемая"),
             "guideNotificationItems" to listOf("Панель управления в уведомлениях", "Уведомления сохраняются при паузе", "Кнопка сердца для быстрого избранного"),
             "guideFullScreenLockItems" to listOf("Полупрозрачная кнопка блокировки", "Нажмите для блокировки касания", "Нажмите снова для разблокировки"),
-            "guideGamepadItems" to listOf("D-pad ↑/↓ = Выбор", "→ или A = Подтвердить", "← или B = Назад", "Select = Пауза/Воспроизведение", "X = Громк+, Y = Громк-", "L1 двойное = Предыдущая, R1 = Следующая", "L+R = Пауза/Воспроизведение", "Работает на экране блокировки"),
+            "guideGamepadItems" to listOf("L1/R1 = Смена страницы (библиотека / воспроизведение / настройки)", "L2/R2 = Предыдущий / Следующий трек (нажмите дважды для подтверждения)", "START = Пауза/Воспроизведение, L1 + R1 вместе = Пауза/Воспроизведение", "SELECT = Полный экран (нажмите ещё раз для выхода)", "X = Избранное (библиотека = смена сортировки)", "Y = Режим воспроизведения (библиотека = поиск)", "MENU = Режим воспроизведения (полный экран = тексты), удержание MENU = выход", "Библиотека: ↑↓ выбор, ←→ страница, A подтвердить, B назад (B×2 в корне = выход)", "Воспроизведение: ↑↓ громкость +/-, ←→ ±10 с, A пауза/воспроизведение, B назад в библиотеку", "Полный экран: ↑↓ предыдущий/следующий трек, ←→ ±10 с, A пауза/воспроизведение, B выйти из полного экрана", "Работает на экране блокировки"),
             "guideStartupItems" to listOf("Страница загрузки при запуске", "Авто-воспроизведение если плейлист не пуст"),
             "guideSettingsItems" to listOf("Музыка: сканирование, ручное, NAS, авто", "Система: блокировка, уведомления, тема, эквалайзер, кэш", "Тексты/Обложки: источники, запись, шрифт", "О приложении: руководство, информация"),
             "guideThemeItems" to listOf("Темы Walkman в режиме 1:1", "Мгновенное применение", "Пользовательские цвета"),
@@ -315,8 +318,11 @@ val itStrings by lazy {
             put("pauseOnVolumeZeroDesc", "Pausa automatica a volume 0")
             put("autoPlayOnStart", "Riproduzione automatica all'avvio")
             put("autoPlayOnStartDesc", "Riproduce automaticamente la prima canzone")
-            put("gamepadControl", "Gamepad")
-            put("gamepadControlDesc", "L1/R1 doppio tap, Select pausa/riproduzione")
+            put("gamepadControl", "Controllo gamepad")
+            put("gamepadControlDesc", "L1/R1 pagina · L2/R2 brano · START pausa/riproduzione · SELECT schermo intero · X preferito · Y modalità · MENU testo/modalità")
+            put("pressL2Again", "Premi di nuovo L2 per il brano precedente")
+            put("pressR2Again", "Premi di nuovo R2 per il brano successivo")
+            put("pressBAgainExit", "Premi di nuovo B per uscire")
             put("previousDoubleTap", "Doppio tap per precedente")
             put("previousDoubleTapDesc", "Attivo: un tap riavvia il brano, doppio tap passa al precedente; Disattivo: un solo tap passa al precedente")
             put("openSystemEqualizer", "Apri equalizzatore di sistema")
@@ -490,7 +496,7 @@ val itStrings by lazy {
             "guideLockControlItems" to listOf("Controllo su schermo bloccato", "Precedente/Successiva/Pausa/Progresso", "Testi in basso", "Pulsante blocco disattivabile"),
             "guideNotificationItems" to listOf("Pannello di controllo nelle notifiche", "Notifiche mantenute in pausa", "Pulsante cuore per preferiti rapidi"),
             "guideFullScreenLockItems" to listOf("Pulsante semi-trasparente", "Tocca per bloccare il tocco", "Tocca di nuovo per sbloccare"),
-            "guideGamepadItems" to listOf("D-pad ↑/↓ = Selezione", "→ o A = Conferma", "← o B = Indietro", "Select = Pausa/Riproduci", "X = Vol+, Y = Vol-", "L1 doppio tap = Precedente, R1 = Successiva", "L+R = Pausa/Riproduci", "Funziona su schermo bloccato"),
+            "guideGamepadItems" to listOf("L1/R1 = Cambia pagina (libreria / riproduzione / impostazioni)", "L2/R2 = Precedente / Successivo (premi due volte per confermare)", "START = Pausa/Riproduci, L1 + R1 insieme = Pausa/Riproduci", "SELECT = Schermo intero (premi di nuovo per uscire)", "X = Preferito (libreria = cambia ordinamento)", "Y = Modalità di riproduzione (libreria = ricerca)", "MENU = Modalità di riproduzione (schermo intero = testi), tieni premuto MENU = esci", "Libreria: ↑↓ selezione, ←→ pagina, A conferma, B indietro (B×2 alla radice = esci)", "Riproduzione: ↑↓ volume +/-, ←→ ±10 s, A pausa/riproduci, B torna alla libreria", "Schermo intero: ↑↓ brano precedente/successivo, ←→ ±10 s, A pausa/riproduci, B esci dallo schermo intero", "Funziona su schermo bloccato"),
             "guideStartupItems" to listOf("Pagina di caricamento all'avvio", "Riproduzione auto se playlist non vuota"),
             "guideSettingsItems" to listOf("Musica: scansione, manuale, NAS, auto", "Sistema: blocco, notifiche, tema, equalizzatore, cache", "Testi/Copertine: fonti, scrittura, font", "Informazioni: guida, info"),
             "guideThemeItems" to listOf("Temi Walkman retrò in modalità 1:1", "Cambio istantaneo", "Colori personalizzabili"),
