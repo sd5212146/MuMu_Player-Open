@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Flex Window 外屏小组件：模仿全屏播放页布局
+     仅使用 RemoteViews 标准白名单类（FrameLayout/ImageView/RelativeLayout/LinearLayout/TextView/ViewFlipper/ProgressBar/ImageButton），
+     禁用 View/Space 等非白名单类（三星外屏宿主会拒绝渲染整个布局） -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_flex_bg">
+
+    <!-- 专辑封面铺满作为背景 -->
+    <ImageView
+        android:id="@+id/widget_album_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:contentDescription="专辑封面"
+        android:src="@drawable/disk" />
+
+    <!-- 底部暗色渐变遮罩：用 ImageView 承载 shape（View 不在 RemoteViews 白名单） -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_flex_scrim" />
+
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
+
+        <!-- 顶部：歌名 + 歌手（全屏页顶部同款居中白字） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentTop="true"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="#FFFFFFFF"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:text="未在播放" />
+
+            <TextView
+                android:id="@+id/widget_artist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="12sp"
+                android:textColor="#99FFFFFF"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <!-- 底部信息区：歌词 + 进度 + 时间 + 控制按钮（对齐下缘） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentBottom="true"
+            android:orientation="vertical">
+
+            <!-- 双行歌词：当前句（亮）+ 下一句（暗，次要信息）
+                 换行时由 ViewFlipper 在两个字视图间切换并播放交叉淡入动画，避免整句文字硬切 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginBottom="6dp">
+
+                <!-- 当前句（全屏页封面模式同款）：两个同款 TextView 交替显示，空句时同样占位 -->
+                <ViewFlipper
+                    android:id="@+id/widget_lyrics_flipper"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inAnimation="@anim/widget_lyric_in"
+                    android:outAnimation="@anim/widget_lyric_out">
+
+                    <TextView
+                        android:id="@+id/widget_lyrics_a"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="18dp"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:textColor="#F2FFFFFF"
+                        android:singleLine="true"
+                        android:ellipsize="marquee"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:scrollHorizontally="true"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:gravity="center" />
+
+                    <TextView
+                        android:id="@+id/widget_lyrics_b"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="18dp"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:textColor="#F2FFFFFF"
+                        android:singleLine="true"
+                        android:ellipsize="marquee"
+                        android:marqueeRepeatLimit="marquee_forever"
+                        android:scrollHorizontally="true"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:gravity="center" />
+                </ViewFlipper>
+
+                <!-- 下一句：为空时保留 minHeight 占位，避免整块布局跳动 -->
+                <ViewFlipper
+                    android:id="@+id/widget_lyrics_next_flipper"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:inAnimation="@anim/widget_lyric_in"
+                    android:outAnimation="@anim/widget_lyric_out">
+
+                    <TextView
+                        android:id="@+id/widget_lyrics_next_a"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="16dp"
+                        android:textSize="12sp"
+                        android:textColor="#99FFFFFF"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:gravity="center" />
+
+                    <TextView
+                        android:id="@+id/widget_lyrics_next_b"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="16dp"
+                        android:textSize="12sp"
+                        android:textColor="#99FFFFFF"
+                        android:singleLine="true"
+                        android:ellipsize="end"
+                        android:gravity="center" />
+                </ViewFlipper>
+            </LinearLayout>
+
+            <!-- 进度条 -->
+            <ProgressBar
+                android:id="@+id/widget_progress"
+                style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:max="1000"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_flex_progress" />
+
+            <!-- 时间行：当前位置 | 计数 | 总时长（全屏页同款） -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="4dp">
+
+                <TextView
+                    android:id="@+id/widget_position"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textSize="10sp"
+                    android:textColor="#80FFFFFF"
+                    android:text="0:00" />
+
+                <TextView
+                    android:id="@+id/widget_counter"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textSize="10sp"
+                    android:textColor="#66FFFFFF"
+                    android:gravity="center"
+                    android:text="" />
+
+                <TextView
+                    android:id="@+id/widget_duration"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textSize="10sp"
+                    android:textColor="#80FFFFFF"
+                    android:gravity="end"
+                    android:text="0:00" />
+            </LinearLayout>
+
+            <!-- 控制按钮行：模式 / 上一曲 / 播放 / 下一曲 / 收藏
+                 gravity=center 保证 42dp/52dp 混排时垂直居中对齐（默认 top 对齐会使大按钮偏低） -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="18dp">
+
+                <!-- 播放模式 -->
+                <ImageButton
+                    android:id="@+id/widget_btn_mode"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:src="@drawable/ic_play_mode_repeat"
+                    android:background="@android:color/transparent"
+                    android:scaleType="centerInside"
+                    android:tint="#B3FFFFFF"
+                    android:contentDescription="播放模式"
+                    android:layout_marginEnd="14dp" />
+
+                <!-- 上一曲 -->
+                <ImageButton
+                    android:id="@+id/widget_btn_prev"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:src="@drawable/ic_widget_prev"
+                    android:background="@android:color/transparent"
+                    android:scaleType="centerInside"
+                    android:tint="#CCFFFFFF"
+                    android:contentDescription="上一曲"
+                    android:layout_marginEnd="14dp" />
+
+                <!-- 播放/暂停：与相邻按钮同尺寸同背景，纯图标 -->
+                <ImageButton
+                    android:id="@+id/widget_btn_play"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:src="@drawable/ic_widget_play"
+                    android:background="@android:color/transparent"
+                    android:scaleType="centerInside"
+                    android:tint="#FFFFFFFF"
+                    android:contentDescription="播放/暂停"
+                    android:layout_marginEnd="14dp" />
+
+                <!-- 下一曲 -->
+                <ImageButton
+                    android:id="@+id/widget_btn_next"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:src="@drawable/ic_widget_next"
+                    android:background="@android:color/transparent"
+                    android:scaleType="centerInside"
+                    android:tint="#CCFFFFFF"
+                    android:contentDescription="下一曲"
+                    android:layout_marginEnd="14dp" />
+
+                <!-- 收藏 -->
+                <ImageButton
+                    android:id="@+id/widget_btn_fav"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
+                    android:src="@drawable/ic_heart_outline"
+                    android:background="@android:color/transparent"
+                    android:scaleType="centerInside"
+                    android:tint="#CCFFFFFF"
+                    android:contentDescription="收藏" />
+            </LinearLayout>
+        </LinearLayout>
+    </RelativeLayout>
+</FrameLayout>

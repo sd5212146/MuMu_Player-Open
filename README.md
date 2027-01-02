@@ -2,7 +2,7 @@
 
 # MuMuPlayer
 
-面向复古掌机 / 嵌入式 Linux / Android / Android TV、任天堂 Game & Watch、Nintendo Switch 与 ANBERNIC RG Nano 的本地音乐播放器，六端统一版本 **1.0.12**，Android TV 专包 **v1.0.12c-tv**。
+面向复古掌机 / 嵌入式 Linux / Android / Android TV、任天堂 Game & Watch、Nintendo Switch 与 ANBERNIC RG Nano 的本地音乐播放器，六端统一版本 **1.0.12**，Android TV 专包 **v1.0.12f-tv**。
 
 H700 / MIYOO 版核心是设备上已有的 `mpv`（JSON IPC 控制播放），界面用 SDL2 + Pillow 自绘，
 不依赖任何桌面环境；针对掌机的小屏、手柄、合盖休眠、背光等场景做了专门适配。
@@ -80,6 +80,19 @@ ANBERNIC RG Nano 版（全志 V3s，240×240）以 Game & Watch 版为蓝本移�
   <img width="320" height="220" alt="掌机实机 3" src="https://github.com/user-attachments/assets/883e11e7-5d19-482b-99db-976f43a75f4e" />
 </p>
 
+### Android TV 版（遥控器，横屏 16:9）
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/tv-player.jpg" alt="TV 播放页" width="480"></td>
+    <td align="center"><img src="docs/screenshots/tv-fullscreen.jpg" alt="TV 全屏播放" width="480"></td>
+  </tr>
+  <tr>
+    <td align="center">播放页：封面 + 滚动歌词 + 控制栏</td>
+    <td align="center">全屏播放：封面铺满 + 歌词叠加</td>
+  </tr>
+</table>
+
 ## 📥 下载（最新版 v1.0.12）
 
 👉 **[Releases 页面](https://github.com/sd5212146/MuMu_Player-Open/releases/tag/v1.0.12)** —— 点进去在页面底部 **Assets** 里下载对应机型的压缩包
@@ -89,7 +102,7 @@ ANBERNIC RG Nano 版（全志 V3s，240×240）以 Game & Watch 版为蓝本移�
 | ANBERNIC RG34XX / 34XXSP（即 H700，720×480） | [MuMuPlayer-H700 v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-H700.v1.0.12.zip) | 4 MB |
 | MIYOO Flip 355（翻盖，640×480） | [MuMuPlayer-MIYOO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-MIYOO.v1.0.12.zip) | 2 MB |
 | 安卓掌机 / 手机（能自己装 APK 的） | [MuMuPlayer-Android v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Android.v1.0.12.zip) | 26 MB |
-| Android TV 电视（小米 / 当贝 / 索尼 BRAVIA / Shield 等，遥控器操作） | [MuMuPlayer-AndroidTV v1.0.12c-tv.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12c-tv/MuMuPlayer-AndroidTV.v1.0.12c-tv.zip) | 27 MB |
+| Android TV 电视（小米 / 当贝 / 索尼 BRAVIA / Shield 等，遥控器操作） | [MuMuPlayer-AndroidTV v1.0.12f-tv.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12f-tv/MuMuPlayer-AndroidTV.v1.0.12f-tv.zip) | 27 MB |
 | 任天堂 Game & Watch 复刻机（刷 Retro-Go SD，320×240） | [MuMuPlayer-GW v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-GW.v1.0.12.zip) | 0.08 MB |
 | Nintendo Switch（已破机 / hbmenu，1280×720） | [MuMuPlayer-Switch v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Switch.v1.0.12.zip) | 8 MB |
 | ANBERNIC RG Nano（240×240 袖珍金属小机） | [MuMuPlayer-RGNANO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-RGNANO.v1.0.12.zip) | 0.8 MB |
@@ -122,7 +135,7 @@ ANBERNIC RG Nano 版（全志 V3s，240×240）以 Game & Watch 版为蓝本移�
 
 **Android TV（Android 9+）**
 
-1. 解压 `MuMuPlayer-AndroidTV v1.0.12c-tv.zip`，得到 `MuMuPlayer-AndroidTV v1.0.12c-tv.apk` + `Readme.txt` + `Updata.txt` + `LICENSE`
+1. 解压 `MuMuPlayer-AndroidTV v1.0.12f-tv.zip`，得到 `MuMuPlayer-AndroidTV v1.0.12f-tv.apk` + `Readme.txt` + `Updata.txt` + `LICENSE`
 2. 将 apk 安装到电视： adb 方式 `adb connect <TV-IP>:5555 && adb install -r app-release.apk`；或将 apk 拷到 U 盘插入电视后从“文件管理”里安装
 3. 首次启动在系统“设置 → 应用 → MuMu Player TV → 权限”里授予媒体读取权限
 4. TV 桌面出现 "MuMu Player TV"（已注册 LEANBACK_LAUNCHER）；菜单 MENU 切页，BACK 返回，同页 BACK×2 退出
@@ -361,7 +374,7 @@ meta/cover.py        封面获取
 
 <p align="center"><a href="#chinese">中文</a> | <b>English</b></p>
 
-A local music player for retro handhelds, embedded Linux, Android, Android TV, the Nintendo Game & Watch, the Nintendo Switch and the ANBERNIC RG Nano. Six editions share version **1.0.12**; the Android TV package ships as **v1.0.12c-tv**.
+A local music player for retro handhelds, embedded Linux, Android, Android TV, the Nintendo Game & Watch, the Nintendo Switch and the ANBERNIC RG Nano. Six editions share version **1.0.12**; the Android TV package ships as **v1.0.12f-tv**.
 
 On H700 / MIYOO, playback is driven by the device's existing `mpv` (via its JSON IPC); the UI is drawn from scratch with SDL2 + Pillow and needs no desktop environment. It is purpose-built for handhelds: small screens, gamepad input, lid-close standby and backlight control.
 The Android edition is a separate Kotlin + Jetpack Compose project (Media3 / ExoPlayer) under [`android/`](android/README.md).
@@ -433,6 +446,19 @@ The ANBERNIC RG Nano edition (Allwinner V3s, 240×240) is ported from the Game &
   <img width="320" height="220" alt="handheld shot 3" src="https://github.com/user-attachments/assets/883e11e7-5d19-482b-99db-976f43a75f4e" />
 </p>
 
+### Android TV (remote control, landscape 16:9)
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/tv-player.jpg" alt="TV player page" width="480"></td>
+    <td align="center"><img src="docs/screenshots/tv-fullscreen.jpg" alt="TV fullscreen player" width="480"></td>
+  </tr>
+  <tr>
+    <td align="center">Player: cover + scrolling lyrics + control bar</td>
+    <td align="center">Fullscreen: edge-to-edge cover + lyrics overlay</td>
+  </tr>
+</table>
+
 ## 📥 Download (latest v1.0.12)
 
 👉 **[Releases page](https://github.com/sd5212146/MuMu_Player-Open/releases/tag/v1.0.12)** — grab the package for your device from the **Assets** list at the bottom
@@ -442,7 +468,7 @@ The ANBERNIC RG Nano edition (Allwinner V3s, 240×240) is ported from the Game &
 | ANBERNIC RG34XX / 34XXSP (a.k.a. H700, 720×480) | [MuMuPlayer-H700 v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-H700.v1.0.12.zip) | 4 MB |
 | MIYOO Flip 355 (clamshell, 640×480) | [MuMuPlayer-MIYOO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-MIYOO.v1.0.12.zip) | 2 MB |
 | Android handheld / phone (anything that installs APKs) | [MuMuPlayer-Android v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Android.v1.0.12.zip) | 26 MB |
-| Android TV (Xiaomi / Beijing / Sony BRAVIA / Nvidia Shield etc., remote-driven) | [MuMuPlayer-AndroidTV v1.0.12c-tv.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12c-tv/MuMuPlayer-AndroidTV.v1.0.12c-tv.zip) | 27 MB |
+| Android TV (Xiaomi / Beijing / Sony BRAVIA / Nvidia Shield etc., remote-driven) | [MuMuPlayer-AndroidTV v1.0.12f-tv.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12f-tv/MuMuPlayer-AndroidTV.v1.0.12f-tv.zip) | 27 MB |
 | Nintendo Game & Watch reissue (Retro-Go SD firmware, 320×240) | [MuMuPlayer-GW v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-GW.v1.0.12.zip) | 0.08 MB |
 | Nintendo Switch (custom firmware / hbmenu, 1280×720) | [MuMuPlayer-Switch v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-Switch.v1.0.12.zip) | 8 MB |
 | ANBERNIC RG Nano (palm-sized metal mini handheld, 240×240) | [MuMuPlayer-RGNANO v1.0.12.zip](https://github.com/sd5212146/MuMu_Player-Open/releases/download/v1.0.12/MuMuPlayer-RGNANO.v1.0.12.zip) | 0.8 MB |
@@ -475,7 +501,7 @@ Not sure which one you have? If it installs APKs it is Android; 720×480 with an
 
 **Android TV (Android 9+)**
 
-1. Unzip `MuMuPlayer-AndroidTV v1.0.12c-tv.zip` to get `MuMuPlayer-AndroidTV v1.0.12c-tv.apk` + `Readme.txt` + `Updata.txt` + `LICENSE`
+1. Unzip `MuMuPlayer-AndroidTV v1.0.12f-tv.zip` to get `MuMuPlayer-AndroidTV v1.0.12f-tv.apk` + `Readme.txt` + `Updata.txt` + `LICENSE`
 2. Install on the TV: via adb (`adb connect <TV-IP>:5555 && adb install -r app-release.apk`), or copy the APK to a USB stick and open it from the built-in file manager
 3. Grant the media permission from “Settings → Apps → MuMu Player TV → Permissions”
 4. “MuMu Player TV” appears on the Leanback launcher; use MENU to cycle pages, BACK to go to the previous page, BACK×2 on the same page to quit

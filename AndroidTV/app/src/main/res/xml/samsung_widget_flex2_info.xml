@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 三星私有配置：display="sub_screen" 使小组件出现在 Flex Window（外屏）上 -->
+<samsung-appwidget-provider
+    display="sub_screen">
+</samsung-appwidget-provider>
